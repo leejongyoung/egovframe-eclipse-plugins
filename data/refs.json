@@ -1,0 +1,147 @@
+[
+  {
+    "sha": "14f1dad3be54ba98f7522c16777aa09ed48dccb1",
+    "ref": "refs/tags/v4.2.1",
+    "archive": "refs/tags/legacy/tags/v4.2.1"
+  },
+  {
+    "sha": "209bef01d2f18c20e476cc4ad18e04c8a44a5d52",
+    "ref": "refs/heads/4.2.x",
+    "archive": "refs/tags/legacy/heads/4.2.x"
+  },
+  {
+    "sha": "23d5d8000f964cf64db0889589c85a8d5ebf1b38",
+    "ref": "refs/heads/merge_test",
+    "archive": "refs/tags/legacy/heads/merge_test"
+  },
+  {
+    "sha": "27fbf3b24bc6c4584e6712b388978ba9a47b5189",
+    "ref": "refs/heads/issue-3-rdt-standalone",
+    "archive": "refs/tags/legacy/heads/issue-3-rdt-standalone"
+  },
+  {
+    "sha": "27fbf3b24bc6c4584e6712b388978ba9a47b5189",
+    "ref": "refs/pull/6/head",
+    "archive": "refs/tags/legacy/heads/issue-3-rdt-standalone"
+  },
+  {
+    "sha": "2a5b6e002fb12ec05f64449ac24fb872c44a7697",
+    "ref": "refs/tags/v4.3.1",
+    "archive": "refs/tags/legacy/tags/v4.3.1"
+  },
+  {
+    "sha": "333d20d8180f834401979fc996a87f7ab634e58c",
+    "ref": "refs/tags/v5.0.2",
+    "archive": "refs/tags/legacy/tags/v5.0.2"
+  },
+  {
+    "sha": "34c8853f592d5cf22ea4f139275b8cb3d081e5fc",
+    "ref": "refs/heads/upstream-submit",
+    "archive": "refs/tags/legacy/heads/upstream-submit"
+  },
+  {
+    "sha": "34c8853f592d5cf22ea4f139275b8cb3d081e5fc",
+    "ref": "refs/pull/5/head",
+    "archive": "refs/tags/legacy/heads/upstream-submit"
+  },
+  {
+    "sha": "3bc34bfad39a3f0530ca751c83e94df15aa2cc87",
+    "ref": "refs/heads/5.0.x",
+    "archive": "refs/tags/legacy/heads/5.0.x"
+  },
+  {
+    "sha": "46940d9d60bb9ad74b5a0ab7b9618dd4fff892dc",
+    "ref": "refs/heads/3.9.x",
+    "archive": "refs/tags/legacy/heads/3.9.x"
+  },
+  {
+    "sha": "46940d9d60bb9ad74b5a0ab7b9618dd4fff892dc",
+    "ref": "refs/tags/v3.9.0",
+    "archive": "refs/tags/legacy/tags/v3.9.0"
+  },
+  {
+    "sha": "58b645072924ad0d24a6e8c60b6149eea737bfa8",
+    "ref": "refs/tags/v5.0.1",
+    "archive": "refs/tags/legacy/tags/v5.0.1"
+  },
+  {
+    "sha": "6815efb731c361ea5e6708ac57ec7d6a8efd0f8c",
+    "ref": "refs/tags/v4.3.0",
+    "archive": "refs/tags/legacy/tags/v4.3.0"
+  },
+  {
+    "sha": "75e9498f139e0c8d99c12a0d728c4d7f656b48ca",
+    "ref": "refs/tags/v5.0.0",
+    "archive": "refs/tags/legacy/tags/v5.0.0"
+  },
+  {
+    "sha": "7e2b1485b50bbd12f2b0afcf9b7e21d3e0714841",
+    "ref": "refs/tags/v4.1.1",
+    "archive": "refs/tags/legacy/tags/v4.1.1"
+  },
+  {
+    "sha": "82f8227f496bba82ecb8da882bb9c919216e6029",
+    "ref": "refs/tags/v4.2.0-FINAL",
+    "archive": "refs/tags/legacy/tags/v4.2.0-FINAL"
+  },
+  {
+    "sha": "96a50f4cae728c15b2797ce1764a3e14605be636",
+    "ref": "refs/tags/v3.10.0-beta",
+    "archive": "refs/tags/legacy/tags/v3.10.0-beta"
+  },
+  {
+    "sha": "96ca7551b967889b508ebcd2121af8aac1b5374d",
+    "ref": "refs/tags/v4.1.0-FINAL",
+    "archive": "refs/tags/legacy/tags/v4.1.0-FINAL"
+  },
+  {
+    "sha": "9a1f3aed7e68023826dae31ef1b77a4f960e070a",
+    "ref": "refs/heads/main",
+    "archive": "refs/tags/legacy/heads/main"
+  },
+  {
+    "sha": "9d2510f8d614363c3ee85c9cdc40e56c9401ed3b",
+    "ref": "refs/heads/ci/7-upstream-pr-monitor",
+    "archive": "refs/tags/legacy/heads/ci/7-upstream-pr-monitor"
+  },
+  {
+    "sha": "9d2510f8d614363c3ee85c9cdc40e56c9401ed3b",
+    "ref": "refs/pull/9/head",
+    "archive": "refs/tags/legacy/heads/ci/7-upstream-pr-monitor"
+  },
+  {
+    "sha": "c499185bee5f469e2a20d30d298f28e9f462cf77",
+    "ref": "refs/heads/4.3.x",
+    "archive": "refs/tags/legacy/heads/4.3.x"
+  },
+  {
+    "sha": "d43f381ae55f874f051b4ad720e68ed95e4fe505",
+    "ref": "refs/heads/work",
+    "archive": "refs/heads/legacy"
+  },
+  {
+    "sha": "e5192f74e3f31450cee313dd49470980fd89607a",
+    "ref": "refs/heads/4.0.x",
+    "archive": "refs/tags/legacy/heads/4.0.x"
+  },
+  {
+    "sha": "e5192f74e3f31450cee313dd49470980fd89607a",
+    "ref": "refs/tags/v4.0.0-FINAL",
+    "archive": "refs/tags/legacy/tags/v4.0.0-FINAL"
+  },
+  {
+    "sha": "ea61a3fb23175481febbaea12af4c0fc447352e7",
+    "ref": "refs/heads/3.10.x",
+    "archive": "refs/tags/legacy/heads/3.10.x"
+  },
+  {
+    "sha": "ea61a3fb23175481febbaea12af4c0fc447352e7",
+    "ref": "refs/tags/v3.10.0-FINAL",
+    "archive": "refs/tags/legacy/tags/v3.10.0-FINAL"
+  },
+  {
+    "sha": "fff1bcc2e61ba3070376dd5c9121cacfef16a02a",
+    "ref": "refs/heads/4.1.x",
+    "archive": "refs/tags/legacy/heads/4.1.x"
+  }
+]

@@ -1,0 +1,370 @@
+diff --git a/egovframework.bdev.imp.ide/src/egovframework/bdev/imp/ide/com/wizards/operation/BatchProjectCreationOperation.java b/egovframework.bdev.imp.ide/src/egovframework/bdev/imp/ide/com/wizards/operation/BatchProjectCreationOperation.java
+index b7d215d0c..e275bd50d 100644
+--- a/egovframework.bdev.imp.ide/src/egovframework/bdev/imp/ide/com/wizards/operation/BatchProjectCreationOperation.java
++++ b/egovframework.bdev.imp.ide/src/egovframework/bdev/imp/ide/com/wizards/operation/BatchProjectCreationOperation.java
+@@ -461,7 +461,7 @@ private String stream2string(InputStream stream, String groupId, String artifact
+ 			line = line.replace("###VERSION###", version);
+ 			line = line.replace("###PACKAGE_NAME###", packageName);
+ 			line = line.replace("###NAME###", artifactId);
+-			line = line.replace("###URL###", "http://www.egovframe.go.kr"); //$NON-NLS-2$
++			line = line.replace("###URL###", "https://www.egovframe.go.kr"); //$NON-NLS-2$
+ 			sb.append(line).append(lineSeparator);
+ 		}
+ 		br.close();
+diff --git a/egovframework.boot.dev.imp.ide/src/egovframework/boot/dev/imp/ide/common/BootIdeLog.java b/egovframework.boot.dev.imp.ide/src/egovframework/boot/dev/imp/ide/common/BootIdeLog.java
+index 05191f1dd..0092953a4 100644
+--- a/egovframework.boot.dev.imp.ide/src/egovframework/boot/dev/imp/ide/common/BootIdeLog.java
++++ b/egovframework.boot.dev.imp.ide/src/egovframework/boot/dev/imp/ide/common/BootIdeLog.java
+@@ -93,7 +93,6 @@ public static void logError(Throwable exception) {
+ 	 * @param exception
+ 	 */
+ 	public static void logError(String message, Throwable exception) {
+-		exception.printStackTrace();
+ 		log(IStatus.ERROR, IStatus.OK, message, exception);
+ 		return;
+ 	}
+diff --git a/egovframework.boot.dev.imp.ide/src/egovframework/boot/dev/imp/ide/common/BootIdeUtils.java b/egovframework.boot.dev.imp.ide/src/egovframework/boot/dev/imp/ide/common/BootIdeUtils.java
+index 590734b1c..7c48a6d1f 100644
+--- a/egovframework.boot.dev.imp.ide/src/egovframework/boot/dev/imp/ide/common/BootIdeUtils.java
++++ b/egovframework.boot.dev.imp.ide/src/egovframework/boot/dev/imp/ide/common/BootIdeUtils.java
+@@ -61,15 +61,9 @@ public static void addNatureToProject(IProject project, String natureId,
+ 
+     throws CoreException {
+     	
+-		System.out.println("#################################################");
+-		System.out.println("##### BootIdeUtils addNatureToProject start ... ");
+-		System.out.println("#################################################");
+ 		
+         if (!project.hasNature(natureId)) {
+         	
+-        	System.out.println("#################################################");
+-			System.out.println("##### BootIdeUtils addNatureToProject natureId >>> " + natureId);
+-			System.out.println("#################################################");
+ 			
+ 			
+             IProjectDescription description = project.getDescription();
+diff --git a/egovframework.boot.dev.imp.ide/src/egovframework/boot/dev/imp/ide/wizards/operation/ProjectCreationOperation.java b/egovframework.boot.dev.imp.ide/src/egovframework/boot/dev/imp/ide/wizards/operation/ProjectCreationOperation.java
+index 3bb109024..71501257f 100644
+--- a/egovframework.boot.dev.imp.ide/src/egovframework/boot/dev/imp/ide/wizards/operation/ProjectCreationOperation.java
++++ b/egovframework.boot.dev.imp.ide/src/egovframework/boot/dev/imp/ide/wizards/operation/ProjectCreationOperation.java
+@@ -437,7 +437,6 @@ private String stream2string(InputStream stream, String groupId, String artifact
+ 		BufferedReader br = new BufferedReader(new InputStreamReader(stream));
+ 		StringBuffer sb = new StringBuffer();
+ 		
+-		System.out.println("=============getArtifactId >>> " + context.getArtifactId());
+ 		
+ 		if (("".equals(context.getArtifactId())||context.getArtifactId()== null)){
+ 			
+@@ -455,7 +454,7 @@ private String stream2string(InputStream stream, String groupId, String artifact
+ 				line = line.replace("###VERSION###", version);
+ 				line = line.replace("###PACKAGE_NAME###", packageName);
+ 				line = line.replace("###NAME###", artifactId);
+-				line = line.replace("###URL###", "http://www.egovframe.go.kr"); //$NON-NLS-2$
++				line = line.replace("###URL###", "https://www.egovframe.go.kr"); //$NON-NLS-2$
+ 				sb.append(line).append(lineSeparator);
+ 			}	
+ 		}	
+@@ -623,9 +622,6 @@ private void createGradleNature(IProgressMonitor monitor) throws CoreException {
+ 	 */
+ 	private void createMsaTemplateProject(IProgressMonitor nullMointor, IProgressMonitor pmonitor) throws InterruptedException {
+ 
+-		System.out.println("#################################################");
+-		System.out.println("##### Create MSA Template Project start ... ");
+-		System.out.println("#################################################");
+ 
+ 		try {
+ 
+@@ -672,9 +668,6 @@ private void createMsaTemplateProject(IProgressMonitor nullMointor, IProgressMon
+ 			pmonitor.done();
+ 		}
+ 
+-		System.out.println("#################################################");
+-		System.out.println("##### Create MSA Template Project end ... ");
+-		System.out.println("#################################################");
+ 
+ 	}
+ 
+@@ -683,9 +676,6 @@ private void createMsaTemplateProject(IProgressMonitor nullMointor, IProgressMon
+ 	 */
+ 	public void run(IProgressMonitor pmonitor) throws InvocationTargetException, InterruptedException {
+ 
+-		System.out.println("#################################################");
+-		System.out.println("##### ProjectCreationOperation run start ... ");
+-		System.out.println("#################################################");
+ 
+ 		IProgressMonitor nullMointor = new NullProgressMonitor();
+ 
+@@ -744,9 +734,6 @@ public void run(IProgressMonitor pmonitor) throws InvocationTargetException, Int
+ 
+ 				} else if (exampleFileName.contains("template")) {
+ 
+-					System.out.println("#################################################");
+-					System.out.println("##### ProjectCreationOperation template simple start ... ");
+-					System.out.println("#################################################");
+ 					
+ 					pmonitor.worked(2);
+ 					createMavenNature(nullMointor);
+diff --git a/egovframework.boot.dev.imp.ide/src/egovframework/boot/dev/imp/ide/wizards/pages/TemplateSimpleHomepageProjectSelectPage.java b/egovframework.boot.dev.imp.ide/src/egovframework/boot/dev/imp/ide/wizards/pages/TemplateSimpleHomepageProjectSelectPage.java
+index da0149821..18884b4ed 100644
+--- a/egovframework.boot.dev.imp.ide/src/egovframework/boot/dev/imp/ide/wizards/pages/TemplateSimpleHomepageProjectSelectPage.java
++++ b/egovframework.boot.dev.imp.ide/src/egovframework/boot/dev/imp/ide/wizards/pages/TemplateSimpleHomepageProjectSelectPage.java
+@@ -20,6 +20,7 @@
+ import org.eclipse.swt.widgets.Listener;
+ import org.eclipse.swt.widgets.Text;
+ 
++import egovframework.boot.dev.imp.ide.common.BootIdeLog;
+ import egovframework.boot.dev.imp.ide.EgovBootIdePlugin;
+ import egovframework.boot.dev.imp.ide.common.BootIdeMessages;
+ import egovframework.boot.dev.imp.ide.wizards.examples.ExampleInfo;
+@@ -116,7 +117,7 @@ public void setImage(Composite parent, GridData data, String path) {
+ 			URL resolvedUrl = FileLocator.resolve(url);
+ 			imageData = new ImageData(new FileInputStream(new File(resolvedUrl.getFile())));
+ 		} catch (Exception e) {
+-			e.printStackTrace();
++			BootIdeLog.logError(e);
+ 		}
+ 		
+ 		image = new Image(Display.getCurrent(), imageData);
+diff --git a/egovframework.dev.imp.commngt/src/egovframework/dev/imp/commngt/common/CommngtLog.java b/egovframework.dev.imp.commngt/src/egovframework/dev/imp/commngt/common/CommngtLog.java
+index c9fc3f737..b90a83ae5 100644
+--- a/egovframework.dev.imp.commngt/src/egovframework/dev/imp/commngt/common/CommngtLog.java
++++ b/egovframework.dev.imp.commngt/src/egovframework/dev/imp/commngt/common/CommngtLog.java
+@@ -88,7 +88,6 @@ public static void logError(Throwable exception) {
+      * @param exception
+      */
+     public static void logError(String message, Throwable exception) {
+-        exception.printStackTrace();
+         log(IStatus.ERROR, IStatus.OK, message, exception);
+         return;
+     }
+diff --git a/egovframework.dev.imp.commngt/src/egovframework/dev/imp/commngt/util/HandlingPropertiesUtil.java b/egovframework.dev.imp.commngt/src/egovframework/dev/imp/commngt/util/HandlingPropertiesUtil.java
+index 1783281aa..acda79e59 100644
+--- a/egovframework.dev.imp.commngt/src/egovframework/dev/imp/commngt/util/HandlingPropertiesUtil.java
++++ b/egovframework.dev.imp.commngt/src/egovframework/dev/imp/commngt/util/HandlingPropertiesUtil.java
+@@ -176,7 +176,7 @@ private static void fileReadAndWrite(String filePath, NewEgovCommngtContext cont
+ 			ResourceUtils.createFolderFile(context.getJavaProject().getProject(), realRoute[1], inStream, null);
+ 			
+ 		} catch (Exception e) {
+-			e.printStackTrace();
++			CommngtLog.logError(e);
+ 		}
+ 	}
+ 
+diff --git a/egovframework.dev.imp.commngt/src/egovframework/dev/imp/commngt/wizards/NewEgovCommngtWizard.java b/egovframework.dev.imp.commngt/src/egovframework/dev/imp/commngt/wizards/NewEgovCommngtWizard.java
+index 85df671fe..1d41ab0cc 100644
+--- a/egovframework.dev.imp.commngt/src/egovframework/dev/imp/commngt/wizards/NewEgovCommngtWizard.java
++++ b/egovframework.dev.imp.commngt/src/egovframework/dev/imp/commngt/wizards/NewEgovCommngtWizard.java
+@@ -176,22 +176,8 @@ public boolean performFinish() {
+ 			}
+ 
+ 			String webFile = "dontAction";
+-			System.out.println("********** webExist : " + webExist);
+ 			if (webExist) {
+-				/*
+-				 * MessageDialog dg = new MessageDialog ( getShell(),
+-				 * ComMngtMessages.newEgovCommngtWizard5, null,
+-				 * ComMngtMessages.newEgovCommngtWizard6, MessageDialog.QUESTION_WITH_CANCEL,
+-				 * new String[]{ "Yes", "No"}, 0 );
+-				 * 
+-				 * switch(dg.open()) { case 0: //yes context.setWebModify(true); webFile =
+-				 * "Action"; System.out.println("********** 0 : "+ webFile + " = " +
+-				 * context.isWebModify()); break; case 1: //no context.setWebModify(false);
+-				 * webFile = "Action"; System.out.println("********** 1 : "+ webFile + " = " +
+-				 * context.isWebModify()); break; default: // break; }
+-				 * 
+-				 * result = false;
+-				 */
++
+ 				if (!MessageDialog.openConfirm(getShell(), ComMngtMessages.newEgovCommngtWizard5,
+ 						ComMngtMessages.newEgovCommngtWizard6)) {
+ 					return false;
+@@ -202,7 +188,6 @@ public boolean performFinish() {
+ 				}
+ 			} else {
+ 				webFile = "Action";
+-				System.out.println("********** webFile : " + webFile);
+ 			}
+ 
+ 			if (!"dontAction".equals(webFile)) {
+diff --git a/egovframework.dev.imp.commngt/src/egovframework/dev/imp/commngt/wizards/model/ComponentElementFactory.java b/egovframework.dev.imp.commngt/src/egovframework/dev/imp/commngt/wizards/model/ComponentElementFactory.java
+index 2513af8cd..e5080c54e 100644
+--- a/egovframework.dev.imp.commngt/src/egovframework/dev/imp/commngt/wizards/model/ComponentElementFactory.java
++++ b/egovframework.dev.imp.commngt/src/egovframework/dev/imp/commngt/wizards/model/ComponentElementFactory.java
+@@ -257,12 +257,9 @@ public boolean isCreatedComponent(IJavaProject javaProject, String locationPath)
+ 				return false;
+ 			}else{
+ 				//boolean rv = true;
+-				//System.out.println(locationPath);
+ 				if(locationPath.contains("com.cmm")){
+-					//System.out.println(">>>>>>>>>>>>>>>"+locationPath.contains("com.cmm"));
+ 					//IFile file =  realContainer.getFile(new Path("src/main/resources/egovframework/spring/com/context-common.xml"));
+ 					IFile file =  javaProject.getProject().getFile(new Path("src/main/resources/egovframework/spring/com/context-common.xml"));
+-					//System.out.println(file.isAccessible());
+ 					if(!file.isAccessible()){
+ 						return false;
+ 					}
+diff --git a/egovframework.dev.imp.commngt/src/egovframework/dev/imp/commngt/wizards/operation/ComponentAssembleOperation.java b/egovframework.dev.imp.commngt/src/egovframework/dev/imp/commngt/wizards/operation/ComponentAssembleOperation.java
+index aa0afb52e..d22856a56 100644
+--- a/egovframework.dev.imp.commngt/src/egovframework/dev/imp/commngt/wizards/operation/ComponentAssembleOperation.java
++++ b/egovframework.dev.imp.commngt/src/egovframework/dev/imp/commngt/wizards/operation/ComponentAssembleOperation.java
+@@ -145,8 +145,6 @@ public void addComponent(IProgressMonitor monitor) throws InvocationTargetExcept
+ //							} else {
+ 								// 경로가 틀릴경우 xml 내부의 messageSource 노드를 확인, 수정하는 작업을 수행한다.
+ 								// 파일을 수정한다.
+-							System.out.println(name);
+-							System.out.println(entry.getName());
+ 								boolean newComp = ComResourceUtils.modifyMessageSource(project, entry.getName(), zipFile.getInputStream(entry), Policy.subMonitorFor(monitor, 1));
+ 								
+ 					    		// xml 내부의 leavertrace 노드를 확인하여 수정하는 작업을 수행한다.
+diff --git a/egovframework.dev.imp.commngt/src/egovframework/dev/imp/commngt/wizards/pages/SelectTableCreationTypePage.java b/egovframework.dev.imp.commngt/src/egovframework/dev/imp/commngt/wizards/pages/SelectTableCreationTypePage.java
+index a00c8d00f..e93e63dbe 100644
+--- a/egovframework.dev.imp.commngt/src/egovframework/dev/imp/commngt/wizards/pages/SelectTableCreationTypePage.java
++++ b/egovframework.dev.imp.commngt/src/egovframework/dev/imp/commngt/wizards/pages/SelectTableCreationTypePage.java
+@@ -280,7 +280,6 @@ public void setVisible(boolean visible) {
+ 			//이전 페이지에서 컴포넌트를 추가적으로 설치하였을 경우에
+ //			if(checkedComponentNum != '0' && checkedComponentNum != checkedComponent.size() && !radioButton.getSelection()){
+ //				//Finish 버튼 비활성화
+-//				System.out.println(checkedComponentNum);
+ //				isCheckedComponentNumChanged = "isCheckedComponentNumChanged";
+ //			}
+ 			
+diff --git a/egovframework.dev.imp.confmngt/src/egovframework/dev/imp/confmngt/common/ConfMngtLog.java b/egovframework.dev.imp.confmngt/src/egovframework/dev/imp/confmngt/common/ConfMngtLog.java
+index 82f33e932..1872feed3 100644
+--- a/egovframework.dev.imp.confmngt/src/egovframework/dev/imp/confmngt/common/ConfMngtLog.java
++++ b/egovframework.dev.imp.confmngt/src/egovframework/dev/imp/confmngt/common/ConfMngtLog.java
+@@ -88,7 +88,6 @@ public static void logError(Throwable exception) {
+      * @param exception
+      */
+     public static void logError(String message, Throwable exception) {
+-        exception.printStackTrace();
+         log(IStatus.ERROR, IStatus.OK, message, exception);
+         return;
+     }
+diff --git a/egovframework.dev.imp.confmngt/src/egovframework/dev/imp/confmngt/properties/ProjectConfPropertyPage.java b/egovframework.dev.imp.confmngt/src/egovframework/dev/imp/confmngt/properties/ProjectConfPropertyPage.java
+index 954653cb3..2a18b304e 100644
+--- a/egovframework.dev.imp.confmngt/src/egovframework/dev/imp/confmngt/properties/ProjectConfPropertyPage.java
++++ b/egovframework.dev.imp.confmngt/src/egovframework/dev/imp/confmngt/properties/ProjectConfPropertyPage.java
+@@ -796,7 +796,7 @@ private void fileReadAndWrite(String filePath) {
+ 						null);
+ 
+ 			} catch (Exception e) {
+-				e.printStackTrace();
++				ConfMngtLog.logError(e);
+ 			}
+ 		}
+ 	}
+diff --git a/egovframework.dev.imp.ide/src/egovframework/dev/imp/ide/common/IdeLog.java b/egovframework.dev.imp.ide/src/egovframework/dev/imp/ide/common/IdeLog.java
+index 15bef2d5f..70d33a1fa 100644
+--- a/egovframework.dev.imp.ide/src/egovframework/dev/imp/ide/common/IdeLog.java
++++ b/egovframework.dev.imp.ide/src/egovframework/dev/imp/ide/common/IdeLog.java
+@@ -93,7 +93,6 @@ public static void logError(Throwable exception) {
+ 	 * @param exception
+ 	 */
+ 	public static void logError(String message, Throwable exception) {
+-		exception.printStackTrace();
+ 		log(IStatus.ERROR, IStatus.OK, message, exception);
+ 		return;
+ 	}
+diff --git a/egovframework.dev.imp.ide/src/egovframework/dev/imp/ide/handlers/configuration/InstallJob.java b/egovframework.dev.imp.ide/src/egovframework/dev/imp/ide/handlers/configuration/InstallJob.java
+index d9b2d3253..74279ba66 100644
+--- a/egovframework.dev.imp.ide/src/egovframework/dev/imp/ide/handlers/configuration/InstallJob.java
++++ b/egovframework.dev.imp.ide/src/egovframework/dev/imp/ide/handlers/configuration/InstallJob.java
+@@ -103,13 +103,10 @@ public boolean isInstalled(IProfile[] profiles, IInstallableUnit unit) {
+ 				int compute = installed.getVersion().compareTo(unit.getVersion());
+ 
+ 				if (compute == 0) {
+-//                    System.out.println(unit.getId() + " is installed : " + unit.getVersion());
+ 					return true;
+ 				} else if (compute > 0) {
+-//                    System.out.println(unit.getId() + " is installed newer version (" + installed.getVersion() + ") vs. update site(" + unit.getVersion() + ")");
+ 					return true;
+ //                } else {
+-//                    System.out.println(unit.getId() + " needs update : " + installed.getVersion() + " -> " + unit.getVersion());
+ 				}
+ 			}
+ 		}
+diff --git a/egovframework.dev.imp.ide/src/egovframework/dev/imp/ide/wizards/operation/ProjectCreationOperation.java b/egovframework.dev.imp.ide/src/egovframework/dev/imp/ide/wizards/operation/ProjectCreationOperation.java
+index e56374eb1..a8ff6e526 100644
+--- a/egovframework.dev.imp.ide/src/egovframework/dev/imp/ide/wizards/operation/ProjectCreationOperation.java
++++ b/egovframework.dev.imp.ide/src/egovframework/dev/imp/ide/wizards/operation/ProjectCreationOperation.java
+@@ -427,7 +427,7 @@ private String stream2string(InputStream stream, String groupId, String artifact
+ 			line = line.replace("###VERSION###", version);
+ 			line = line.replace("###PACKAGE_NAME###", packageName);
+ 			line = line.replace("###NAME###", artifactId);
+-			line = line.replace("###URL###", "http://www.egovframe.go.kr"); //$NON-NLS-2$
++			line = line.replace("###URL###", "https://www.egovframe.go.kr"); //$NON-NLS-2$
+ 			sb.append(line).append(lineSeparator);
+ 		}
+ 		br.close();
+diff --git a/egovframework.dev.imp.ide/src/egovframework/dev/imp/ide/wizards/pages/TemplateProjectSelectPage.java b/egovframework.dev.imp.ide/src/egovframework/dev/imp/ide/wizards/pages/TemplateProjectSelectPage.java
+index b4b60a12e..69523783f 100644
+--- a/egovframework.dev.imp.ide/src/egovframework/dev/imp/ide/wizards/pages/TemplateProjectSelectPage.java
++++ b/egovframework.dev.imp.ide/src/egovframework/dev/imp/ide/wizards/pages/TemplateProjectSelectPage.java
+@@ -20,6 +20,7 @@
+ import org.eclipse.swt.widgets.Listener;
+ import org.eclipse.swt.widgets.Text;
+ 
++import egovframework.dev.imp.ide.common.IdeLog;
+ import egovframework.dev.imp.ide.EgovIdePlugin;
+ import egovframework.dev.imp.ide.common.IdeMessages;
+ import egovframework.dev.imp.ide.wizards.examples.ExampleInfo;
+@@ -211,7 +212,7 @@ public void setImage(Composite parent, GridData data, String path) {
+ 			URL resolvedUrl = FileLocator.resolve(url);
+ 			imageData = new ImageData(new FileInputStream(new File(resolvedUrl.getFile())));
+ 		} catch (Exception e) {
+-			e.printStackTrace();
++			IdeLog.logError(e);
+ 		}
+ 		
+ 		image = new Image(Display.getCurrent(), imageData);
+diff --git a/egovframework.hdev.imp.ide/src/egovframework/hdev/imp/ide/wizards/operation/NewDeviceAPIWebProjectOperation.java b/egovframework.hdev.imp.ide/src/egovframework/hdev/imp/ide/wizards/operation/NewDeviceAPIWebProjectOperation.java
+index 80e1d35f2..7d3f766a0 100644
+--- a/egovframework.hdev.imp.ide/src/egovframework/hdev/imp/ide/wizards/operation/NewDeviceAPIWebProjectOperation.java
++++ b/egovframework.hdev.imp.ide/src/egovframework/hdev/imp/ide/wizards/operation/NewDeviceAPIWebProjectOperation.java
+@@ -429,7 +429,7 @@ protected String stream2string(InputStream stream, String groupId, String artifa
+ 			line = line.replace("###ARTIFACT_ID###", artifactId);
+ 			line = line.replace("###VERSION###", version);
+ 			line = line.replace("###NAME###", artifactId);
+-			line = line.replace("###URL###", "http://www.egovframe.go.kr"); //$NON-NLS-2$
++			line = line.replace("###URL###", "https://www.egovframe.go.kr"); //$NON-NLS-2$
+ 			sb.append(line).append(lineSeparator);
+ 		}
+ 		br.close();
+diff --git a/egovframework.mdev.imp.confmngt/src/egovframework/mdev/imp/confmngt/common/MobileConfMngtLog.java b/egovframework.mdev.imp.confmngt/src/egovframework/mdev/imp/confmngt/common/MobileConfMngtLog.java
+index 2fc17712b..8df9281f6 100644
+--- a/egovframework.mdev.imp.confmngt/src/egovframework/mdev/imp/confmngt/common/MobileConfMngtLog.java
++++ b/egovframework.mdev.imp.confmngt/src/egovframework/mdev/imp/confmngt/common/MobileConfMngtLog.java
+@@ -88,7 +88,6 @@ public static void logError(Throwable exception) {
+      * @param exception
+      */
+     public static void logError(String message, Throwable exception) {
+-        exception.printStackTrace();
+         log(IStatus.ERROR, IStatus.OK, message, exception);
+         return;
+     }
+diff --git a/egovframework.mdev.imp.confmngt/src/egovframework/mdev/imp/confmngt/properties/MobileProjectConfPropertyPage.java b/egovframework.mdev.imp.confmngt/src/egovframework/mdev/imp/confmngt/properties/MobileProjectConfPropertyPage.java
+index 023b049be..b80177401 100644
+--- a/egovframework.mdev.imp.confmngt/src/egovframework/mdev/imp/confmngt/properties/MobileProjectConfPropertyPage.java
++++ b/egovframework.mdev.imp.confmngt/src/egovframework/mdev/imp/confmngt/properties/MobileProjectConfPropertyPage.java
+@@ -748,7 +748,7 @@ private static void fileReadAndWrite(String filePath) {
+ 			ResourceUtils.createFolderFile((IProject) element.getAdapter(IResource.class), fname[1], inStream, null);
+ 
+ 		} catch (Exception e) {
+-			e.printStackTrace();
++			MobileConfMngtLog.logError(e);
+ 		}
+ 	}
+ 
+diff --git a/egovframework.mdev.imp.ide/src/egovframework/mdev/imp/ide/wizards/operation/MobileProjectCreationOperation.java b/egovframework.mdev.imp.ide/src/egovframework/mdev/imp/ide/wizards/operation/MobileProjectCreationOperation.java
+index 7f18a3e36..11b742d47 100644
+--- a/egovframework.mdev.imp.ide/src/egovframework/mdev/imp/ide/wizards/operation/MobileProjectCreationOperation.java
++++ b/egovframework.mdev.imp.ide/src/egovframework/mdev/imp/ide/wizards/operation/MobileProjectCreationOperation.java
+@@ -471,7 +471,7 @@ private String stream2string(InputStream stream, String groupId,
+             line = line.replace("###VERSION###", version); 
+             line = line.replace("###PACKAGE_NAME###", packageName); 
+             line = line.replace("###NAME###", artifactId); 
+-            line = line.replace("###URL###", "http://www.egovframe.go.kr");  //$NON-NLS-2$
++            line = line.replace("###URL###", "https://www.egovframe.go.kr");  //$NON-NLS-2$
+             sb.append(line).append(lineSeparator);
+         }
+         br.close();

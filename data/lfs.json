@@ -1,0 +1,716 @@
+{
+  "unavailableAt": [
+    "c037fbda509cdf87f561ddf92e5692ff23ee07c5",
+    "c6c15e6532049290d2f13bc96fe9bda2d5fded90",
+    "cc9d1200f90c35ea789b9aaaabb798b975733b58"
+  ],
+  "objects": [
+    {
+      "path": "egovframework.bdev.imp.batch/lib/jdom-2.0.2.jar",
+      "sha256": "2bdf7a48fddc9259f5aa420eee328e939d71302a6a1b79a176e4fd47ee988b97",
+      "size": 295355,
+      "pointer": "5a194ba88c6b7db91720c97eb1a22af45b8d1927",
+      "blob": "d540bad667d1492848de47c07bc3958e98ce0dcc"
+    },
+    {
+      "path": "egovframework.bdev.imp.ide/lib/ant-1.6.1.jar",
+      "sha256": "12a63db875017c008ea9bb6ca5112d84c14be78d02ad9ea21c4221428a44a824",
+      "size": 958858,
+      "pointer": "dc60a908ad8c216b2d7204b8191501c12b048c98",
+      "blob": "cf01339d1ca27532ce74075648f4ffcd8ff2ee70"
+    },
+    {
+      "path": "egovframework.bdev.imp.ide/lib/jaxb-xalan-1.5.jar",
+      "sha256": "071ab37718b7fbfcbb8e66b08ead35a200400514407f57b28dc77364b316793c",
+      "size": 7249748,
+      "pointer": "7e408a5f5aef509f6b86ab57e30a5bff1d02ceed",
+      "blob": "cdc363af52423d354543a35abdf204d95b81b217"
+    },
+    {
+      "path": "egovframework.dev.imp.codegen.model/lib/log4j-1.2.8.jar",
+      "sha256": "c316595a68f7bc74ee0931e0c4435481cdeddc91c95d2cb78eada107c5b01a65",
+      "size": 352668,
+      "pointer": "a3156f4d8bd00b5554fdd339e96ae5e5c944e50c",
+      "blob": "493a3ccc1361b0d84889798a995a351138826511"
+    },
+    {
+      "path": "egovframework.dev.imp.codegen.template/lib/abstractplugin.jar",
+      "sha256": "ac5f9acbfcd2bfaa81fed5d45fd0a7ef093c7e6c157556c87108a48de017ebe0",
+      "size": 109439,
+      "pointer": "cfc23a831041ba29714fcb34439bda45fd8a43de",
+      "blob": "7cf09d7b305b8af06265ec08141a0d8361582936"
+    },
+    {
+      "path": "egovframework.dev.imp.codegen.template/lib/aspectjtools-1.2.1.jar",
+      "sha256": "4c8604a5c4edd82db331b1e7aeb40911b9523f4a1f87e5615b27071a82adb718",
+      "size": 5923019,
+      "pointer": "f86552eb8ce136ccb7199c98e0b2375eaed37061",
+      "blob": "d47c6e764e720e1b20d8ed44d596c1ad00f451bf"
+    },
+    {
+      "path": "egovframework.dev.imp.codegen.template/lib/bsf.jar",
+      "sha256": "df59c152a2a217fc8904a496b7366d7a1f0cefbb525823ab86eb7ef3448c7045",
+      "size": 175348,
+      "pointer": "c7ac4478b4e9996cf0638c46ae828863a0a34c4c",
+      "blob": "caa4dea7097de87267ee32f6e02dfc3d61b791a4"
+    },
+    {
+      "path": "egovframework.dev.imp.codegen.template/lib/commons-collections-3.1.jar",
+      "sha256": "c1547d185ba6880bcc2da261c5f7533512b6ffdbbc1898db5b793c0cb830fcf0",
+      "size": 559366,
+      "pointer": "0cd6a5de619c14a32983e89de31f64e3d3d10fd9",
+      "blob": "41e230feeaa53618b6ac5f8d11792c2eecf4d4fd"
+    },
+    {
+      "path": "egovframework.dev.imp.codegen.template/lib/commons-lang-2.1.jar",
+      "sha256": "2ded7343dc8e57decd5e6302337139be020fdd885a2935925e8d575975e480b9",
+      "size": 207723,
+      "pointer": "94cdcfe31739f22dc229f4e52c0adc6f9c3728e6",
+      "blob": "87b80ab5db1729662ccf3439e147430a28c36d03"
+    },
+    {
+      "path": "egovframework.dev.imp.codegen.template/lib/eclipse-workbench-2.1.0.jar",
+      "sha256": "ba4c89532541c341be2b4cf7e6b641fcc17f7b1e421b9ddf9a1f695c2f7dc83c",
+      "size": 2158612,
+      "pointer": "18e7bb82288d07b60d977dfcb083be3affb398dc",
+      "blob": "84d5c2e8ccf8a52baedd99cb903b94d4e5e84edd"
+    },
+    {
+      "path": "egovframework.dev.imp.codegen.template/lib/eclipsework.jar",
+      "sha256": "7960fca67c1d1f7c2e788567b4954683e5ab0abdb13e66a8aad510c8a037010e",
+      "size": 492366,
+      "pointer": "97c8fee9142b0d4dfde4f86c301e08f58ba67cd5",
+      "blob": "92e34e0fc97a33cf15f407e63f81ae9aeee497fe"
+    },
+    {
+      "path": "egovframework.dev.imp.codegen.template/lib/jdom.jar",
+      "sha256": "907559578192918d97cff3fd22aa5abbde273f9967275a7f24058b4b01d7abcf",
+      "size": 150812,
+      "pointer": "eef6ad56b6cf0c2e4171df7aa8e27631ec26731e",
+      "blob": "c090cedc3449a0a43626b30e189a124fb4e0023a"
+    },
+    {
+      "path": "egovframework.dev.imp.codegen.template/lib/velocity-1.4.jar",
+      "sha256": "ff9ea1a3ad582e58a40a7bf744661101aa1c1dcb9f4de6a64722ff5d09380853",
+      "size": 361173,
+      "pointer": "5300d07e6dfd9fb2599c5855f9d6d85cf008dbba",
+      "blob": "04ec9d2f856397b1296f1c52e4b658fbefb6da32"
+    },
+    {
+      "path": "egovframework.dev.imp.codegen.template/lib/velocity-tools-1.2.jar",
+      "sha256": "23651427187d0cac585ce797ba5f8ea6ea7b2aa062e7d2ae08dd97257a74723d",
+      "size": 88194,
+      "pointer": "541680bdcb59d6e72a3aa91de9c82c3600cb7b30",
+      "blob": "491a3a3c72fe88a57cc6a1ff4356b95960c16105"
+    },
+    {
+      "path": "egovframework.dev.imp.commngt/lib/commons-io-1.3.2.jar",
+      "sha256": "551c13e49dab32aebdb7a70ec9c2767372e58864ae115ef389582e548cffee38",
+      "size": 87776,
+      "pointer": "e207b962703252a98101e13bd0aa4c045720f813",
+      "blob": "865c9e41cee5e3f65a734965aa1c2699b069b08e"
+    },
+    {
+      "path": "egovframework.dev.imp.commngt/lib/poi-3.2-FINAL.jar",
+      "sha256": "83ec5200161f53cef32e50c03973d7121e92f4926f6a2f7640dd1a79502670b4",
+      "size": 1428690,
+      "pointer": "85913fb7aaabf5cd4742b950c53ccc9c744af6c2",
+      "blob": "46169a553ccb70d6beb2528b3fa256b209b82fe7"
+    },
+    {
+      "path": "egovframework.dev.imp.core/lib/serializer.jar",
+      "sha256": "a15078d243d4a20b6b4e8ae2f61ed4655e352054e121aada6f7441f1ed445a3c",
+      "size": 278281,
+      "pointer": "8d989e150cf46fb575f336d8701841906b458a00",
+      "blob": "99f98db9bfcafae313a134e228c1b282e82bfd6c"
+    },
+    {
+      "path": "egovframework.dev.imp.core/lib/xalan.jar",
+      "sha256": "55a2e95144acf1abe44fea91c2948525c9b1f00fcaa1d10e753e92872ffbdd1e",
+      "size": 3176148,
+      "pointer": "c90ec918470631d50088347f4cd4f1579abba8b2",
+      "blob": "458fa73d96e752a0e3ae59b38f7fb9d8a7aed14f"
+    },
+    {
+      "path": "egovframework.dev.imp.dbio/lib/ibatis-2.3.4.726.jar",
+      "sha256": "0b7d2fc8284bdcf9428e9e468c11a421ecba75a10f159a95e8feedbc304dc8ec",
+      "size": 384363,
+      "pointer": "79dc1da4e81a865f8795212a2bc54337c236b86a",
+      "blob": "cb39200f2711171ee7185f2d3dfbf903da09c6d3"
+    },
+    {
+      "path": "egovframework.dev.imp.dbio/lib/log4j-1.2.17.jar",
+      "sha256": "1d31696445697720527091754369082a6651bd49781b6005deb94e56753406f9",
+      "size": 489884,
+      "pointer": "016b09e08e29207453b369f75be3d03accb7f639",
+      "blob": "1d425cf7d7e25f81be64d32c406ff66cfb6c4766"
+    },
+    {
+      "path": "egovframework.dev.imp.dbio/lib/mybatis-3.5.2.jar",
+      "sha256": "f2aa179ec6de7db6401ed90abc3b285b6a060fb12ee82f8dfebb1b21fdad96fa",
+      "size": 1700683,
+      "pointer": "cd46835148aae5321ca2a1f06b1365070af8eda8",
+      "blob": "0e0357cf0bf61d0a3bc0b1d2e963ff13f08bc657"
+    },
+    {
+      "path": "egovframework.dev.imp.templates/lib/commons-collections-3.2.1.jar",
+      "sha256": "87363a4c94eaabeefd8b930cb059f66b64c9f7d632862f23de3012da7660047b",
+      "size": 575389,
+      "pointer": "fcdefa8a231f0d3c3cb26d3f4e2454ede3078d5c",
+      "blob": "c35fa1fee145cba638884e41b80a401cbe4924ef"
+    },
+    {
+      "path": "egovframework.dev.imp.templates/lib/commons-lang-2.4.jar",
+      "sha256": "2c73b940c91250bc98346926270f13a6a10bb6e29d2c9316a70d134e382c873e",
+      "size": 261809,
+      "pointer": "515bf88ccf7aca94c2e167fbcc17438ab5b04f22",
+      "blob": "532939ecab6b77ccb77af3635c55ff9752b70ab7"
+    },
+    {
+      "path": "egovframework.dev.imp.templates/lib/java-diff-1.1.0.jar",
+      "sha256": "81ba91ff6e959865d8bf07a22bc4dd30284a772b43de24056966267b051b2af3",
+      "size": 5194,
+      "pointer": "4fd4120e42c637037cd9f6f9e9367eaf1bb88c72",
+      "blob": "99d785474af541a74052d1b4c44de278bf262f6d"
+    },
+    {
+      "path": "egovframework.dev.imp.templates/lib/oro-2.0.8.jar",
+      "sha256": "e00ccdad5df7eb43fdee44232ef64602bf63807c2d133a7be83ba09fd49af26e",
+      "size": 65261,
+      "pointer": "b647dd208476c01964e47549db9a147be91fe41a",
+      "blob": "23488d2600f5f4784c0ba2be5baa4c41f396f616"
+    },
+    {
+      "path": "egovframework.dev.imp.templates/lib/velocity-1.6.2.jar",
+      "sha256": "55a78c885ec9cfb0de7c2130d639d28abd36a8c9407b21a9c17e1f504d902b6c",
+      "size": 420975,
+      "pointer": "2f1152e7561bc3d09f2dcf2dd2b3c3dad0f0799f",
+      "blob": "e0a73c1efa0542fe38b779ce15662a09fff34171"
+    },
+    {
+      "path": "egovframework.rte.rdt/lib/jdom.jar",
+      "sha256": "95913f3e5e691472ad5fede8ac55e35070c230129c9ca5dc32465ff0b5335878",
+      "size": 152797,
+      "pointer": "61327852a0ff885e1b93d2e7140579e55976cdb8",
+      "blob": "65a1b3f737390b50a50fa24d17c5ca71a581f0bf"
+    },
+    {
+      "path": "egovframework.rte.rdt/lib/junit-4.7.jar",
+      "sha256": "0a15bdccb0260d05630c34b55af7e7ab309541ba2b4a37afdc30b580ceac50e5",
+      "size": 232354,
+      "pointer": "56dd61f02cc434a041be735d05979ac8c0e31475",
+      "blob": "700ad6952c76177568f705f2666ea994da565ba4"
+    },
+    {
+      "path": "egovframework.verification.kw3c/KW3CValidator/css-validator.jar",
+      "sha256": "fad9e68f4b32478ad59bb621ad5efff88ce7be5fcce64e38ac744b7048ba2f7e",
+      "size": 2183513,
+      "pointer": "b9227bf08a64e4ce844fdfabb4b4eaf8ce9a67ca",
+      "blob": "a0f204798d98993a663f14ff3b3da69b883dd248"
+    },
+    {
+      "path": "egovframework.verification.kw3c/KW3CValidator/library.jar",
+      "sha256": "2faa112d5ed4d1b72621fcfcaf566a6947c6a7bb8c188d4b479e50898cd7339e",
+      "size": 4982939,
+      "pointer": "57bf7bf5957bdd4fa4e1a2a9c2ca9254cb3ba55d",
+      "blob": "ecafb77488ab63e3ac69e2c5f0f7e72c4f49a204"
+    },
+    {
+      "path": "net.java.amateras.db/lib/commons-logging-1.1.jar",
+      "sha256": "9e8d01f172301b966f1f404aa6fc0bdbec478ae9197256ad95bfcad1ef927601",
+      "size": 52915,
+      "pointer": "b3339ebf12bf8a1182da6787ed35a6a2050eee32",
+      "blob": "2ff9bbd90d63f92cdffea944869ed9bea7ead49c"
+    },
+    {
+      "path": "net.java.amateras.db/lib/fisshplate-0.1.3.jar",
+      "sha256": "d38933ecdffb4f3ff26c58d7ea3d0a93f1c8c8ea5f500c36c95fcdc9cb797833",
+      "size": 71320,
+      "pointer": "66be5d54fe2937559f50667cdec5b82d17cdc790",
+      "blob": "92f6db152b489e3c90333d6474c3df1dc6707fc8"
+    },
+    {
+      "path": "net.java.amateras.db/lib/log4j-1.2.12.jar",
+      "sha256": "dc67378cf428c06408e7959e83bdc1518dd22ccd313e7c28a986612d65c276c7",
+      "size": 358085,
+      "pointer": "33492c7d6c8e1163f0e4b93776b1a8bca4595bb3",
+      "blob": "9b5a720088596bf7baed37a28423ea8cca210f84"
+    },
+    {
+      "path": "net.java.amateras.db/lib/ognl-2.6.9-patch-20070908.jar",
+      "sha256": "0b6f32f2164ac45bc1bfc5f6bb67393e823e185f5950d274ca004d96f7f8871f",
+      "size": 166995,
+      "pointer": "c0b420ab8d015dd1303d2cbf042f29536f5fb179",
+      "blob": "418f322e1fada2e3ed63b5d50328e664a1245750"
+    },
+    {
+      "path": "net.java.amateras.db/lib/poi-3.0.1-FINAL.jar",
+      "sha256": "e1e9714c17e27dba9481f3b9b6e1b440dabc246503fb55b99f0f32c499146024",
+      "size": 909270,
+      "pointer": "d887a20ac3849d5bf0dbf9f8cb83b7c24da0b56e",
+      "blob": "c79c33288d63cdd0115ab9e35c5bf979c1e7663b"
+    },
+    {
+      "path": "net.java.amateras.db/lib/velocity-1.5-dev.jar",
+      "sha256": "22d88ebb63bea235881b284b146513a3ce0c9a5e58bffb7fadeec7e86d5207eb",
+      "size": 737252,
+      "pointer": "71a13efea598f8f1fabab1d9b2bfa168621fe7ac",
+      "blob": "1d673ccc30fdeac931cdd25f1a46e3f53e151621"
+    },
+    {
+      "path": "net.java.amateras.xstream2/lib/cglib-nodep-2.2.jar",
+      "sha256": "11aab8e9198a53a3de65aaf4d90f19b124135bb078dd8cdefcbf2fcda00ce599",
+      "size": 322362,
+      "pointer": "f53d0c06cb8312a45992eb6eccd86fcffc0fd5fc",
+      "blob": "ed07cb507fa6b3f0a753f73a81726b823a81d0ad"
+    },
+    {
+      "path": "net.java.amateras.xstream2/lib/commons-lang-2.0.jar",
+      "sha256": "70875371077e5d2191cfa958fe09a1373b220ba0c5f38a674b450e6e87c46c5d",
+      "size": 169763,
+      "pointer": "d4e23fd7dad869a9d7aef86972da022de62f6827",
+      "blob": "c8a287011b1db626031fc04d55a180e729842eb6"
+    },
+    {
+      "path": "net.java.amateras.xstream2/lib/dom4j-1.3.jar",
+      "sha256": "4e2e10fcfca6422040ec1e32529db48e5a3249febf59f4a6b4bb24739463490a",
+      "size": 456914,
+      "pointer": "76de471b82af518fb3590bab2acb3fd111e2443d",
+      "blob": "03d71a268ee26b66469a5d5f4cd450852ecac708"
+    },
+    {
+      "path": "net.java.amateras.xstream2/lib/dom4j-1.6.1.jar",
+      "sha256": "593552ffea3c5823c6602478b5002a7c525fd904a3c44f1abe4065c22edfac73",
+      "size": 313898,
+      "pointer": "557e97f4b15e22f9a587871adad18e9fd224ea0b",
+      "blob": "c8c4dbb92d6c23a7fbb2813eb721eb4cce91750c"
+    },
+    {
+      "path": "net.java.amateras.xstream2/lib/jdom-1.0.jar",
+      "sha256": "3b23bc3979aec14a952a12aafc483010dc57579775f2ffcacef5256a90eeda02",
+      "size": 153253,
+      "pointer": "b732c1014dac5ae92a00e9162c5b7f72c58be302",
+      "blob": "288e64cb5c435f34499a58b234c2106f9d9f0783"
+    },
+    {
+      "path": "net.java.amateras.xstream2/lib/jdom-1.1.jar",
+      "sha256": "3c167654499436ee9c19674b519d04e7364085533f6facada1bf90b16ad34897",
+      "size": 153115,
+      "pointer": "f0fcd264e331ec679fdce7962f530b33fa3be965",
+      "blob": "97c85f564e3faca58e3e88e5e33ea3f425bf1921"
+    },
+    {
+      "path": "net.java.amateras.xstream2/lib/jettison-1.2.jar",
+      "sha256": "544a20dcb7327bef08b0292afdf2a1312bf3004b9bde1bf06ea52b99dea414e9",
+      "size": 72478,
+      "pointer": "68b21df614a390328bb07043903043af05d34ad2",
+      "blob": "534ddbdef40a20775f516551c2fc2bad59441b2b"
+    },
+    {
+      "path": "net.java.amateras.xstream2/lib/jmock-2004-03-19.jar",
+      "sha256": "15fe8a8c9e628c79650dd608a39dd850de1030ac98a67a47807686ba9326de1c",
+      "size": 149756,
+      "pointer": "883b688e249978c92c6ae20875e76ec048c768dc",
+      "blob": "9f0c3ca8a531bd340acfbd13a17c25f243d23254"
+    },
+    {
+      "path": "net.java.amateras.xstream2/lib/joda-time-1.0.jar",
+      "sha256": "cfde7439b5ce122e5897418246fa15296f436485ed3409edbf436c680b8b9b4a",
+      "size": 502389,
+      "pointer": "12397e709358be2eb96edc97b18a0681288ad85f",
+      "blob": "c8d218de97dbe3c28f95f42964fff7c02a991139"
+    },
+    {
+      "path": "net.java.amateras.xstream2/lib/joda-time-1.6.jar",
+      "sha256": "bc96dbe7c56f4fe367ea33e66dfcf18b589e3c8eddcff52a78323c5e6da2387e",
+      "size": 534827,
+      "pointer": "6dc8efcc7bf22dce7dfa8ec59c49ef0490f51a58",
+      "blob": "68068a4bcc86154b43fa81a8bd36b62306f26c2d"
+    },
+    {
+      "path": "net.java.amateras.xstream2/lib/json-20080701.jar",
+      "sha256": "03acd6adab2da447f49814751b0e953fb62a6a1023f9d2a705c30a6e3e4638eb",
+      "size": 37875,
+      "pointer": "37335e21534d326d141507a9338ecb2659879feb",
+      "blob": "c9a093edb8887d18a1c238d9a1d790a6930e72cf"
+    },
+    {
+      "path": "net.java.amateras.xstream2/lib/kxml2-2.3.0.jar",
+      "sha256": "f264dd9f79a1fde10ce5ecc53221eff24be4c9331c830b7d52f2f08a7b633de2",
+      "size": 43858,
+      "pointer": "953572cc191a9e567e1eaa3867cfbed2041ac145",
+      "blob": "647095222a507dad7c73e42db60a4d6e9ad76e13"
+    },
+    {
+      "path": "net.java.amateras.xstream2/lib/kxml2-min-2.3.0.jar",
+      "sha256": "12ea18881b2c02122d048bd8a4f73e0f3b10f12694220789db10d64b1f60e74d",
+      "size": 10649,
+      "pointer": "9ce5eec4435beb64b2e9c84d43c3a7ffb83e2509",
+      "blob": "a77dd1d0063db3d18e1a81cb5a895c45531eccc5"
+    },
+    {
+      "path": "net.java.amateras.xstream2/lib/stax-1.1.1-dev.jar",
+      "sha256": "d07a69a4d0b5aabd057f657443eba1dc173e26dc7a099565698a5d8088d9483f",
+      "size": 170093,
+      "pointer": "7812ba52caa1c1c1a132e05eb6e5c780e5905251",
+      "blob": "c1c707a649e65c6033c3f25c57b2a02f50c16215"
+    },
+    {
+      "path": "net.java.amateras.xstream2/lib/stax-1.2.0.jar",
+      "sha256": "df6905a047b05e23bc91f03ba57ac2f87c1ddf83e048aa0e5bd13169d5ebf0d9",
+      "size": 179346,
+      "pointer": "efb56bd32e82bcf83dfdf18d8e452f34580c2521",
+      "blob": "0df112a9887409a4ef57cb3af76d641a4daaf4ca"
+    },
+    {
+      "path": "net.java.amateras.xstream2/lib/stax-api-1.0.1.jar",
+      "sha256": "d1968436fc216c901fb9b82c7e878b50fd1d30091676da95b2edd3a9c0ccf92e",
+      "size": 26514,
+      "pointer": "4869277c169fede1862ad60f5663184984d23aba",
+      "blob": "d9a1665151cf5ba827d15f9bccc35dc77b57cf98"
+    },
+    {
+      "path": "net.java.amateras.xstream2/lib/stax-api-1.0.jar",
+      "sha256": "f46c483371d62a030d8b02c3fb3398c60a07824be218dfb93d47be6b857529fe",
+      "size": 26396,
+      "pointer": "3e5b33c1081749b5264cac49162bf233eba73bd5",
+      "blob": "d6fdfad49b2689f607d8bd8f2515de59f5232ee5"
+    },
+    {
+      "path": "net.java.amateras.xstream2/lib/wstx-asl-3.2.7.jar",
+      "sha256": "939f591b445c83f285191cef7603731ed373eaf000da005f49769a283110dd2d",
+      "size": 520969,
+      "pointer": "22285efa3c5e178f9065656c954a19a4d88a0dfb",
+      "blob": "277701703f09f05b322140a6bbb338e3a4833a19"
+    },
+    {
+      "path": "net.java.amateras.xstream2/lib/xml-writer-0.2.jar",
+      "sha256": "e0faf734c4af568980241ed8a36d3f5af2b91bedf561cf1c86b8687b439f0f36",
+      "size": 5234,
+      "pointer": "611846395a4a0f62fa60c107e74a60712e1c8192",
+      "blob": "74052263fee0d97b6ae19f41ddc65462c694df21"
+    },
+    {
+      "path": "net.java.amateras.xstream2/lib/xmlpull-1.1.3.1.jar",
+      "sha256": "34e08ee62116071cbb69c0ed70d15a7a5b208d62798c59f2120bb8929324cb63",
+      "size": 7188,
+      "pointer": "551168e8cdcbf108bfdd6ea39da404c9928b9ec6",
+      "blob": "cbc149d0d5559b10c8fc059a5a0efa44796a3662"
+    },
+    {
+      "path": "net.java.amateras.xstream2/lib/xom-1.0b3.jar",
+      "sha256": "0374548007a4a8e0587dc748cf46dba892b82e5cc5c20e1c0538fa41b7638a09",
+      "size": 104102,
+      "pointer": "468ed747d021a1e46cd2f7d7429ef0a79511a75d",
+      "blob": "4a39fcf61869ae3c7a65d623c90e71027d920d14"
+    },
+    {
+      "path": "net.java.amateras.xstream2/lib/xom-1.1.jar",
+      "sha256": "05d513cce3f19c1bc4b06c545431da10dbd2f96b4e83aa715d2fe92b06d951a7",
+      "size": 431568,
+      "pointer": "68681ac0ee987bb79d67ace6302c22ddb75a0bf9",
+      "blob": "3d1fcc88160ccceea4b56c04cad089d396435a34"
+    },
+    {
+      "path": "net.java.amateras.xstream2/lib/xpp3-1.1.3.4d_b4_min.jar",
+      "sha256": "b09c1108a561b4fa92afb105c49f66554b744b0f821c1ac9b92f9fb7c3acb17d",
+      "size": 24544,
+      "pointer": "178ffba187fb8235ee2d93bd4f025657eef984b7",
+      "blob": "43486c28c5922e3a25cdd9fee84a8170fa431b73"
+    },
+    {
+      "path": "net.java.amateras.xstream2/lib/xpp3_min-1.1.4c.jar",
+      "sha256": "bfc90e9e32d0eab1f397fb974b5f150a815188382ac41f372a7149d5bc178008",
+      "size": 24956,
+      "pointer": "8c0a7f2d646383e40ef24fe0fa42f13c361a866a",
+      "blob": "813a9a830bd0c09bfb45084633ccbe88ba64498f"
+    },
+    {
+      "path": "net.java.amateras.xstream2/lib/xstream-1.1.2.jar",
+      "sha256": "c2f16864ee386fe1e3c184bd1a2be5dad70c0ccdd97c3842762fba00d31e04af",
+      "size": 246867,
+      "pointer": "c5719de9ce351e20132d18715cbebfd4c12ed56d",
+      "blob": "e212047b5ee4d4ea3e3f7d898c9271240c2bff19"
+    },
+    {
+      "path": "net.java.amateras.xstream2/lib/xstream-1.4.2.jar",
+      "sha256": "dc27e06388688651da6cc3e1c6b4f1280928ab02a87c09d7bde84e0f24efe212",
+      "size": 481672,
+      "pointer": "99417132580887f6ed55d14c9b9e9129d3ecad92",
+      "blob": "fa8e2ed50bbe06b54d1d55993659b4ed423a8448"
+    },
+    {
+      "path": "update/artifacts.jar",
+      "sha256": "f266296ff8d6e343ad0ed4ca92cffa1684722247f948eb52458dbc108a17b346",
+      "size": 1100,
+      "pointer": "d562b6f1cb39751a87b8891ff35bd705b202d270",
+      "blob": null
+    },
+    {
+      "path": "update/content.jar",
+      "sha256": "cbd9f33358cf95eadfaff83d557a7e5aad9f2bc0e119cbaf9d0cf1e000326bb7",
+      "size": 11655,
+      "pointer": "01dd793020aac3d3c7253c132d48047acf18d26b",
+      "blob": null
+    },
+    {
+      "path": "update/features/egovframework.bdev.imp.ide.feature_3.9.0.202003041657.jar",
+      "sha256": "1cea2eefd63d3af7e96e6d1c8c4aaefde6956bfb6b2f6d3ee10fd6dc2dbaff33",
+      "size": 5248,
+      "pointer": "2f6dc4e0448be4d0555afbfdbe451dbd325f7e21",
+      "blob": null
+    },
+    {
+      "path": "update/features/egovframework.dev.imp.amateras.erd.feature_3.9.0.202003041657.jar",
+      "sha256": "265ae0c265935008b9b0c9e686b6d39bcbe621b6f94fa1d25684ed191461664e",
+      "size": 7336,
+      "pointer": "544f22c07b364e72bc6da780de0c68087bdbe68d",
+      "blob": null
+    },
+    {
+      "path": "update/features/egovframework.dev.imp.amateras.uml.feature_3.9.0.202003041657.jar",
+      "sha256": "d7e4582e3e22ed151f1e5a5dd05534b0bb0b50c47cbe526b5d308c3bfbe46f52",
+      "size": 7356,
+      "pointer": "19190f8db46e1002786c55a2c5299e84db23bdbb",
+      "blob": null
+    },
+    {
+      "path": "update/features/egovframework.dev.imp.codegen.feature_3.9.0.202003041657.jar",
+      "sha256": "02ed2bc16d0612a1f0d4eb931dccadb8bb24ca454e4b254bb69d4c2353e0b5a8",
+      "size": 5247,
+      "pointer": "a715ece5064ddb610d05414431ccb0358efcab8f",
+      "blob": null
+    },
+    {
+      "path": "update/features/egovframework.dev.imp.codegen.templates_3.9.0.202003041657.jar",
+      "sha256": "f546a07488e994d04ede81ecad49e4b0292284a135e2728f8787ec624b6e3991",
+      "size": 5235,
+      "pointer": "eb9b61f37abf276780abc946b13dd41df15213ea",
+      "blob": null
+    },
+    {
+      "path": "update/features/egovframework.dev.imp.core.feature_3.9.0.202003041657.jar",
+      "sha256": "7d961c20c93d858da438f94f6fb6f66509b235f3487081d55d363744ae3564f8",
+      "size": 5256,
+      "pointer": "e010c27bc8e46353a94dcc44f11de6e2b4f2811c",
+      "blob": null
+    },
+    {
+      "path": "update/features/egovframework.dev.imp.dbio.feature_3.9.0.202003041657.jar",
+      "sha256": "8dd70274338ddc1269caf4b33708fffe06cb9861c3ff3640cc8be52c8c9dbc44",
+      "size": 5455,
+      "pointer": "d2735a32503703f537791da055b08f25866d6a9a",
+      "blob": null
+    },
+    {
+      "path": "update/features/egovframework.dev.imp.ide.feature_3.9.0.202003041657.jar",
+      "sha256": "4c85632167f6ff1798453df4f17fae081ad1963a7514a5da7a1e4ccbd56cf27b",
+      "size": 5244,
+      "pointer": "54df330d84e77c153ff814f2b04b7e0c67081af3",
+      "blob": null
+    },
+    {
+      "path": "update/features/egovframework.dev.tst.tctemplates_3.9.0.202003041657.jar",
+      "sha256": "c890644a58f97608403f2d3f7f26f8971148a5a332e3faecae876681d437e8aa",
+      "size": 5224,
+      "pointer": "764eea310fbf4467abbd4617c0e59dab9c084c5b",
+      "blob": null
+    },
+    {
+      "path": "update/features/egovframework.hdev.imp.ide.feature_3.9.0.202003041657.jar",
+      "sha256": "7c5152e8b2e2df796cf8741bd221831bb224603bc77eb31c433652198c3bfc2c",
+      "size": 5221,
+      "pointer": "6be8107bbb958dbbc4a0152dd793f803e1b8ec3e",
+      "blob": null
+    },
+    {
+      "path": "update/features/egovframework.mdev.imp.ide.feature_3.9.0.202003041657.jar",
+      "sha256": "27976fa88e5524172192c3eedd9ff9e184103305d26524644bb6740d0d0668b4",
+      "size": 5251,
+      "pointer": "52996c10ad80edf06d17d4e796c1f241b64eaee9",
+      "blob": null
+    },
+    {
+      "path": "update/features/egovframework.rte.rdt.feature_3.9.0.202003041657.jar",
+      "sha256": "c8b2704e43168958ad7608add23c7b96c508ddc378d54689a160d9e4042f471e",
+      "size": 5242,
+      "pointer": "a3f0f5eab8d4b553a7f2dc4ff5c9e868fc851cfb",
+      "blob": null
+    },
+    {
+      "path": "update/features/egovframework.verification.kw3c.feature_3.9.0.202003041657.jar",
+      "sha256": "e8b660913bc09dab5ec1e64527e09369b960cf42cf38f1eeac6d91ade175af24",
+      "size": 5230,
+      "pointer": "1ee4ff29510a53b7162b0e4f556ec51be5b37b36",
+      "blob": null
+    },
+    {
+      "path": "update/plugins/egovframework.bdev.imp.batch_3.9.0.202003041657.jar",
+      "sha256": "f8760e1391a07d8a6183d5da5235620f8ae6a85b9ce3747253e516578b2f6637",
+      "size": 724127,
+      "pointer": "a3ae865d2db893be6d41ee44d5d5d2c85de4084d",
+      "blob": null
+    },
+    {
+      "path": "update/plugins/egovframework.bdev.imp.batchnature_3.9.0.202003041657.jar",
+      "sha256": "a800b787cf8139cdffb689c6a22a1316da8e08a9c527469fc9e82a1b76b09e1d",
+      "size": 39218,
+      "pointer": "732719920e8a17dab772b9fa0daf679dd039aea7",
+      "blob": null
+    },
+    {
+      "path": "update/plugins/egovframework.bdev.imp.confmngt_3.9.0.202003041657.jar",
+      "sha256": "3480e89099fc40e10554c4f6f47dbeaf3712d7ce95f263483ade2a14b6143f5b",
+      "size": 103822,
+      "pointer": "bdbbe8352258952566bab4d1158bb51c019b73d8",
+      "blob": null
+    },
+    {
+      "path": "update/plugins/egovframework.bdev.imp.ide_3.9.0.202003041657.jar",
+      "sha256": "76de719d5210f2c0bfe218c4adecac921e021e3984351ad5bbf7824633c93316",
+      "size": 7409304,
+      "pointer": "66179b628c7b7ab27104d3d5fe5d25589a9cb65d",
+      "blob": null
+    },
+    {
+      "path": "update/plugins/egovframework.bdev.tst_3.9.0.202003041657.jar",
+      "sha256": "f5a6c4f1f9018927d4bf0ef1e37d72162ce6d67ecdd20edf53f5749c28766c17",
+      "size": 128487,
+      "pointer": "7d5d6a3befb427cacfe6508d7556241cc2ad1796",
+      "blob": null
+    },
+    {
+      "path": "update/plugins/egovframework.dev.imp.codegen.model_3.9.0.202003041657.jar",
+      "sha256": "fb1df6c699fb182bada8e2440fd5fb0caa1dd4eb0a8f6bca567eddafced0f3f7",
+      "size": 561032,
+      "pointer": "a514101bebd1bc271bcc14b50d615d1637a22c6c",
+      "blob": null
+    },
+    {
+      "path": "update/plugins/egovframework.dev.imp.codegen.template.templates_3.9.0.202003041657.jar",
+      "sha256": "abd81e973b31bb1128ebb930e0506729cf52e7d042ec739ff51d14779032b3d7",
+      "size": 69810,
+      "pointer": "de2a40edc6cd4c1baee1fd16b0b04b1d6f7b018c",
+      "blob": null
+    },
+    {
+      "path": "update/plugins/egovframework.dev.imp.codegen.template_3.9.0.202003041657.jar",
+      "sha256": "afec05f4bb780c911f0e4600d20cf9c3f45b2377d36432f9ea9f053a3d83b94f",
+      "size": 9390223,
+      "pointer": "ff4adad334f87524cdb5336000d04d47bd20d571",
+      "blob": null
+    },
+    {
+      "path": "update/plugins/egovframework.dev.imp.commngt_3.9.0.202003041657.jar",
+      "sha256": "e21b4ae2d47e94299f18f87d156753cb2d67e93ba2c5a63bab2b46415e5d5cb7",
+      "size": 26339219,
+      "pointer": "b91b7fc365f6e291cf285311099d4cce96dd5cf2",
+      "blob": null
+    },
+    {
+      "path": "update/plugins/egovframework.dev.imp.confmngt_3.9.0.202003041657.jar",
+      "sha256": "c9b4682adfa00daba24fed5577a9148500f1aaee292b6173de8e8d101b82ddbd",
+      "size": 64409,
+      "pointer": "e987267a38cf209dc088ee255c19fe622cc9c114",
+      "blob": null
+    },
+    {
+      "path": "update/plugins/egovframework.dev.imp.core_3.9.0.202003041657.jar",
+      "sha256": "cebd615fcf2bd30194f279b209539b99465e7bec600f8297ea05c127ebad497c",
+      "size": 3412964,
+      "pointer": "cd264afedb75500894a5652d644302e9e5e012d8",
+      "blob": null
+    },
+    {
+      "path": "update/plugins/egovframework.dev.imp.dbio_3.9.0.202003041657.jar",
+      "sha256": "8fd93baa63fd8db817942bd748ae29817e27e85c6e9e4fb6cf4d01c5ac7711b9",
+      "size": 3121755,
+      "pointer": "753fbd01a985bb6ddcc2acfafecf289e0fb7d43b",
+      "blob": null
+    },
+    {
+      "path": "update/plugins/egovframework.dev.imp.ide_3.9.0.202003041657.jar",
+      "sha256": "edb91efee7c88d5cfda47a632055d070b40664b585a8c77d25d431a451e0aa15",
+      "size": 15248463,
+      "pointer": "7edc9b09b07f5585a3a80db6ef23a8c2664e3a49",
+      "blob": null
+    },
+    {
+      "path": "update/plugins/egovframework.dev.tst.tctemplates_3.9.0.202003041657.jar",
+      "sha256": "df7cfc8bbeb77134ea884ede14749cac9077a5d6ef6291e30255d6294b9d0b00",
+      "size": 18365,
+      "pointer": "bba3dd29148b3c6dbb0237b51be10ba61948e2a5",
+      "blob": null
+    },
+    {
+      "path": "update/plugins/egovframework.hdev.imp.ide_3.9.0.202003041657.jar",
+      "sha256": "b786d72eb6e2778ef83afb96212de54f2e5ee7ae1268bc7f637d44950c6e6038",
+      "size": 285683150,
+      "pointer": "49993e433add5c882b7da1969636409f680767f2",
+      "blob": null
+    },
+    {
+      "path": "update/plugins/egovframework.mdev.imp.commngt_3.9.0.202003041657.jar",
+      "sha256": "e4805f3d01e699890ddbb7b4ee6a4fd860152d57079f969b5e8fe9749500e879",
+      "size": 13840777,
+      "pointer": "980068bbc8b3cc55c9fea6e12bf00481a9c52444",
+      "blob": null
+    },
+    {
+      "path": "update/plugins/egovframework.mdev.imp.confmngt_3.9.0.202003041657.jar",
+      "sha256": "ae92ff7f9d2cbcec2f031cd22e1c60d27747777c06c6911ad363844762e26028",
+      "size": 39763,
+      "pointer": "d6731e1200cf7580859add1db1c7daca44f6ddde",
+      "blob": null
+    },
+    {
+      "path": "update/plugins/egovframework.mdev.imp.ide_3.9.0.202003041657.jar",
+      "sha256": "927d3cfe04b446dfb733ebaf32ea8f859dddff5a1bff354ff6d7d88923e025ed",
+      "size": 10775646,
+      "pointer": "271cce61be9de21a5d50177734c93f8b52211d1f",
+      "blob": null
+    },
+    {
+      "path": "update/plugins/egovframework.rte.rdt_3.9.0.202003041657.jar",
+      "sha256": "b697492419dcd1c4a38ad48ca8712cb8d07138672c1908f1511a8e5133e84b1f",
+      "size": 487409,
+      "pointer": "313fc8c688319d115a94eb5dac798847837a9524",
+      "blob": null
+    },
+    {
+      "path": "update/plugins/egovframework.verification.kw3c_3.9.0.202003041657.jar",
+      "sha256": "30702fce863e3b0cfc3923a2f72e144a98b5f36169165cbd34f7721323cd40d8",
+      "size": 12299482,
+      "pointer": "836035d87c4dfaad77039837d954b93699c8b5e5",
+      "blob": null
+    },
+    {
+      "path": "update/plugins/net.java.amateras.db_1.0.9.202003041657.jar",
+      "sha256": "cb264cfb59639c9ff88d7835a0b9ff201aa91d2c47f5c1b91a1503a3ee7ce31f",
+      "size": 3484612,
+      "pointer": "140131223558bc06a24afc0ff45169049f053054",
+      "blob": null
+    },
+    {
+      "path": "update/plugins/net.java.amateras.umleditor.java_1.3.4.202003041657.jar",
+      "sha256": "67cdd8b375e9803edde4a3055dcfaa8e601f41551c84c1f4ca5e1285e3302c4e",
+      "size": 64013,
+      "pointer": "438ac0345d26580fdf95c1f10284104673f53b65",
+      "blob": null
+    },
+    {
+      "path": "update/plugins/net.java.amateras.umleditor_1.3.4.202003041657.jar",
+      "sha256": "d95855882e9a407385bc6afee1998b37c192cc0f0e7706b754492a738314a8dc",
+      "size": 502945,
+      "pointer": "6bf92234b259a34e06f70de1d42f91f3f7885e04",
+      "blob": null
+    },
+    {
+      "path": "update/plugins/net.java.amateras.xstream_1.3.4.202003041657.jar",
+      "sha256": "e4e352949489722028e95acc2b01b1afc7741ec0fddcde471d1ed1d590190588",
+      "size": 4662798,
+      "pointer": "783a47e44e0c34773757df9e1c287be11ca2b890",
+      "blob": null
+    }
+  ]
+}

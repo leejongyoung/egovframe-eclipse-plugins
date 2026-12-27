@@ -1,0 +1,178 @@
+[
+  {
+    "id": 12830148026,
+    "node_id": "LA_kwDOVW20Hc8AAAAC_LyFug",
+    "url": "https://api.github.com/repos/leejongyoung/egovframe-development/labels/accessibility",
+    "name": "accessibility",
+    "color": "f143ab",
+    "default": true,
+    "description": "Barrier affecting people with disabilities",
+    "archived_at": null,
+    "archived_by": null
+  },
+  {
+    "id": 12831411376,
+    "node_id": "LA_kwDOVW20Hc8AAAAC_M_MsA",
+    "url": "https://api.github.com/repos/leejongyoung/egovframe-development/labels/area:development",
+    "name": "area:development",
+    "color": "D5DBDB",
+    "default": false,
+    "description": "Issue area",
+    "archived_at": null,
+    "archived_by": null
+  },
+  {
+    "id": 12831411508,
+    "node_id": "LA_kwDOVW20Hc8AAAAC_M_NNA",
+    "url": "https://api.github.com/repos/leejongyoung/egovframe-development/labels/area:test",
+    "name": "area:test",
+    "color": "FFD6A5",
+    "default": false,
+    "description": "Issue area",
+    "archived_at": null,
+    "archived_by": null
+  },
+  {
+    "id": 12830148015,
+    "node_id": "LA_kwDOVW20Hc8AAAAC_LyFrw",
+    "url": "https://api.github.com/repos/leejongyoung/egovframe-development/labels/bug",
+    "name": "bug",
+    "color": "d73a4a",
+    "default": true,
+    "description": "Something isn't working",
+    "archived_at": null,
+    "archived_by": null
+  },
+  {
+    "id": 12830148039,
+    "node_id": "LA_kwDOVW20Hc8AAAAC_LyFxw",
+    "url": "https://api.github.com/repos/leejongyoung/egovframe-development/labels/documentation",
+    "name": "documentation",
+    "color": "0075ca",
+    "default": true,
+    "description": "Improvements or additions to documentation",
+    "archived_at": null,
+    "archived_by": null
+  },
+  {
+    "id": 12830148053,
+    "node_id": "LA_kwDOVW20Hc8AAAAC_LyF1Q",
+    "url": "https://api.github.com/repos/leejongyoung/egovframe-development/labels/duplicate",
+    "name": "duplicate",
+    "color": "cfd3d7",
+    "default": true,
+    "description": "This issue or pull request already exists",
+    "archived_at": null,
+    "archived_by": null
+  },
+  {
+    "id": 12830148063,
+    "node_id": "LA_kwDOVW20Hc8AAAAC_LyF3w",
+    "url": "https://api.github.com/repos/leejongyoung/egovframe-development/labels/enhancement",
+    "name": "enhancement",
+    "color": "a2eeef",
+    "default": true,
+    "description": "New feature or request",
+    "archived_at": null,
+    "archived_by": null
+  },
+  {
+    "id": 12830148088,
+    "node_id": "LA_kwDOVW20Hc8AAAAC_LyF-A",
+    "url": "https://api.github.com/repos/leejongyoung/egovframe-development/labels/good%20first%20issue",
+    "name": "good first issue",
+    "color": "7057ff",
+    "default": true,
+    "description": "Good for newcomers",
+    "archived_at": null,
+    "archived_by": null
+  },
+  {
+    "id": 12830148077,
+    "node_id": "LA_kwDOVW20Hc8AAAAC_LyF7Q",
+    "url": "https://api.github.com/repos/leejongyoung/egovframe-development/labels/help%20wanted",
+    "name": "help wanted",
+    "color": "008672",
+    "default": true,
+    "description": "Extra attention is needed",
+    "archived_at": null,
+    "archived_by": null
+  },
+  {
+    "id": 12830148097,
+    "node_id": "LA_kwDOVW20Hc8AAAAC_LyGAQ",
+    "url": "https://api.github.com/repos/leejongyoung/egovframe-development/labels/invalid",
+    "name": "invalid",
+    "color": "e4e669",
+    "default": true,
+    "description": "This doesn't seem right",
+    "archived_at": null,
+    "archived_by": null
+  },
+  {
+    "id": 12830148107,
+    "node_id": "LA_kwDOVW20Hc8AAAAC_LyGCw",
+    "url": "https://api.github.com/repos/leejongyoung/egovframe-development/labels/question",
+    "name": "question",
+    "color": "d876e3",
+    "default": true,
+    "description": "Further information is requested",
+    "archived_at": null,
+    "archived_by": null
+  },
+  {
+    "id": 12831461564,
+    "node_id": "LA_kwDOVW20Hc8AAAAC_NCQvA",
+    "url": "https://api.github.com/repos/leejongyoung/egovframe-development/labels/type:bug",
+    "name": "type:bug",
+    "color": "d73a4a",
+    "default": false,
+    "description": "Issue type",
+    "archived_at": null,
+    "archived_by": null
+  },
+  {
+    "id": 12831461652,
+    "node_id": "LA_kwDOVW20Hc8AAAAC_NCRFA",
+    "url": "https://api.github.com/repos/leejongyoung/egovframe-development/labels/type:docs",
+    "name": "type:docs",
+    "color": "0075ca",
+    "default": false,
+    "description": "Issue type",
+    "archived_at": null,
+    "archived_by": null
+  },
+  {
+    "id": 12831461751,
+    "node_id": "LA_kwDOVW20Hc8AAAAC_NCRdw",
+    "url": "https://api.github.com/repos/leejongyoung/egovframe-development/labels/type:feature",
+    "name": "type:feature",
+    "color": "0E8A16",
+    "default": false,
+    "description": "Issue type",
+    "archived_at": null,
+    "archived_by": null
+  },
+  {
+    "id": 12831461820,
+    "node_id": "LA_kwDOVW20Hc8AAAAC_NCRvA",
+    "url": "https://api.github.com/repos/leejongyoung/egovframe-development/labels/type:update",
+    "name": "type:update",
+    "color": "006b75",
+    "default": false,
+    "description": "Issue type",
+    "archived_at": null,
+    "archived_by": null
+  },
+  {
+    "id": 12830148115,
+    "node_id": "LA_kwDOVW20Hc8AAAAC_LyGEw",
+    "url": "https://api.github.com/repos/leejongyoung/egovframe-development/labels/wontfix",
+    "name": "wontfix",
+    "color": "ffffff",
+    "default": true,
+    "description": "This will not be worked on",
+    "archived_at": null,
+    "archived_by": null
+  }
+]

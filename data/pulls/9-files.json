@@ -1,0 +1,14 @@
+[
+  {
+    "sha": "61a874fba85a1c1aa9c286cae0657f32ae0db7d3",
+    "filename": ".github/workflows/upstream-pr-monitor.yml",
+    "status": "added",
+    "additions": 34,
+    "deletions": 0,
+    "changes": 34,
+    "blob_url": "https://github.com/leejongyoung/egovframe-development/blob/9d2510f8d614363c3ee85c9cdc40e56c9401ed3b/.github%2Fworkflows%2Fupstream-pr-monitor.yml",
+    "raw_url": "https://github.com/leejongyoung/egovframe-development/raw/9d2510f8d614363c3ee85c9cdc40e56c9401ed3b/.github%2Fworkflows%2Fupstream-pr-monitor.yml",
+    "contents_url": "https://api.github.com/repos/leejongyoung/egovframe-development/contents/.github%2Fworkflows%2Fupstream-pr-monitor.yml?ref=9d2510f8d614363c3ee85c9cdc40e56c9401ed3b",
+    "patch": "@@ -0,0 +1,34 @@\n+name: Monitor upstream PRs\n+\n+on:\n+  schedule:\n+    - cron: '15 17 * * *'\n+  workflow_dispatch:\n+\n+concurrency:\n+  group: upstream-pr-monitor\n+  cancel-in-progress: false\n+\n+jobs:\n+  check:\n+    if: github.repository == 'leejongyoung/egovframe-development' && github.ref == 'refs/heads/work'\n+    runs-on: ubuntu-latest\n+    permissions:\n+      contents: read\n+      issues: write\n+    steps:\n+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7\n+        with:\n+          repository: leejongyoung/egovframe-docs\n+          ref: fc147f6aae6c295bfa6f26d7b871beb86c4047ea\n+          sparse-checkout: |\n+            /scripts/fork_github.py\n+            /scripts/monitor_upstream_prs.py\n+          sparse-checkout-cone-mode: false\n+          persist-credentials: false\n+      - name: Update fork PR monitor\n+        env:\n+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n+          UPSTREAM_REPOSITORY: heoheon-developer/egovframe-development\n+          MONITOR_ISSUE: '8'\n+        run: python3 scripts/monitor_upstream_prs.py --publish --monitor-only"
+  }
+]

@@ -1,0 +1,84 @@
+[
+  {
+    "sha": "9d2510f8d614363c3ee85c9cdc40e56c9401ed3b",
+    "node_id": "C_kwDOVW20HdoAKDlkMjUxMGY4ZDYxNDM2M2MzZWU4NWM5Y2RjNDBlNTZjOTQwMWVkM2I",
+    "commit": {
+      "author": {
+        "name": "Lee Jongyoung",
+        "email": "105860712+leejongyoung@users.noreply.github.com",
+        "date": "2026-12-27T07:15:14Z"
+      },
+      "committer": {
+        "name": "Lee Jongyoung",
+        "email": "105860712+leejongyoung@users.noreply.github.com",
+        "date": "2026-12-27T07:15:14Z"
+      },
+      "message": "ci: 포크 이슈에 업스트림 PR 관제 자동화 적용\n\nRefs: #7, #8",
+      "tree": {
+        "sha": "c2a067edc13b8d0c83581d6d1705b3ba6cdfc1e8",
+        "url": "https://api.github.com/repos/leejongyoung/egovframe-development/git/trees/c2a067edc13b8d0c83581d6d1705b3ba6cdfc1e8"
+      },
+      "url": "https://api.github.com/repos/leejongyoung/egovframe-development/git/commits/9d2510f8d614363c3ee85c9cdc40e56c9401ed3b",
+      "comment_count": 0,
+      "verification": {
+        "verified": false,
+        "reason": "unsigned",
+        "signature": null,
+        "payload": null,
+        "verified_at": null
+      }
+    },
+    "url": "https://api.github.com/repos/leejongyoung/egovframe-development/commits/9d2510f8d614363c3ee85c9cdc40e56c9401ed3b",
+    "html_url": "https://github.com/leejongyoung/egovframe-development/commit/9d2510f8d614363c3ee85c9cdc40e56c9401ed3b",
+    "comments_url": "https://api.github.com/repos/leejongyoung/egovframe-development/commits/9d2510f8d614363c3ee85c9cdc40e56c9401ed3b/comments",
+    "author": {
+      "login": "leejongyoung",
+      "id": 105860712,
+      "node_id": "U_kgDOBk9OaA",
+      "avatar_url": "https://avatars.githubusercontent.com/u/105860712?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/leejongyoung",
+      "html_url": "https://github.com/leejongyoung",
+      "followers_url": "https://api.github.com/users/leejongyoung/followers",
+      "following_url": "https://api.github.com/users/leejongyoung/following{/other_user}",
+      "gists_url": "https://api.github.com/users/leejongyoung/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/leejongyoung/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/leejongyoung/subscriptions",
+      "organizations_url": "https://api.github.com/users/leejongyoung/orgs",
+      "repos_url": "https://api.github.com/users/leejongyoung/repos",
+      "events_url": "https://api.github.com/users/leejongyoung/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/leejongyoung/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "committer": {
+      "login": "leejongyoung",
+      "id": 105860712,
+      "node_id": "U_kgDOBk9OaA",
+      "avatar_url": "https://avatars.githubusercontent.com/u/105860712?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/leejongyoung",
+      "html_url": "https://github.com/leejongyoung",
+      "followers_url": "https://api.github.com/users/leejongyoung/followers",
+      "following_url": "https://api.github.com/users/leejongyoung/following{/other_user}",
+      "gists_url": "https://api.github.com/users/leejongyoung/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/leejongyoung/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/leejongyoung/subscriptions",
+      "organizations_url": "https://api.github.com/users/leejongyoung/orgs",
+      "repos_url": "https://api.github.com/users/leejongyoung/repos",
+      "events_url": "https://api.github.com/users/leejongyoung/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/leejongyoung/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "parents": [
+      {
+        "sha": "a25060ae8da620ffafab66f5fe598917a7e362a6",
+        "url": "https://api.github.com/repos/leejongyoung/egovframe-development/commits/a25060ae8da620ffafab66f5fe598917a7e362a6",
+        "html_url": "https://github.com/leejongyoung/egovframe-development/commit/a25060ae8da620ffafab66f5fe598917a7e362a6"
+      }
+    ]
+  }
+]

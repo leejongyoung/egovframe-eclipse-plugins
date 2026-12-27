@@ -1,0 +1,84 @@
+[
+  {
+    "sha": "34c8853f592d5cf22ea4f139275b8cb3d081e5fc",
+    "node_id": "C_kwDOVW20HdoAKDM0Yzg4NTNmNTkyZDVjZjIyZWE0ZjEzOTI3NWI4Y2IzZDA4MWU1ZmM",
+    "commit": {
+      "author": {
+        "name": "Lee Jongyoung",
+        "email": "leejongyoung@icloud.com",
+        "date": "2026-10-26T13:32:16Z"
+      },
+      "committer": {
+        "name": "Lee Jongyoung",
+        "email": "leejongyoung@icloud.com",
+        "date": "2026-10-26T13:32:16Z"
+      },
+      "message": "fix: route plugin errors to Error Log and use https for generated project URLs",
+      "tree": {
+        "sha": "4a1843f7e90f72c1a41b18b1970a51a3725c8abf",
+        "url": "https://api.github.com/repos/leejongyoung/egovframe-development/git/trees/4a1843f7e90f72c1a41b18b1970a51a3725c8abf"
+      },
+      "url": "https://api.github.com/repos/leejongyoung/egovframe-development/git/commits/34c8853f592d5cf22ea4f139275b8cb3d081e5fc",
+      "comment_count": 0,
+      "verification": {
+        "verified": false,
+        "reason": "unsigned",
+        "signature": null,
+        "payload": null,
+        "verified_at": null
+      }
+    },
+    "url": "https://api.github.com/repos/leejongyoung/egovframe-development/commits/34c8853f592d5cf22ea4f139275b8cb3d081e5fc",
+    "html_url": "https://github.com/leejongyoung/egovframe-development/commit/34c8853f592d5cf22ea4f139275b8cb3d081e5fc",
+    "comments_url": "https://api.github.com/repos/leejongyoung/egovframe-development/commits/34c8853f592d5cf22ea4f139275b8cb3d081e5fc/comments",
+    "author": {
+      "login": "leejongyoung",
+      "id": 105860712,
+      "node_id": "U_kgDOBk9OaA",
+      "avatar_url": "https://avatars.githubusercontent.com/u/105860712?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/leejongyoung",
+      "html_url": "https://github.com/leejongyoung",
+      "followers_url": "https://api.github.com/users/leejongyoung/followers",
+      "following_url": "https://api.github.com/users/leejongyoung/following{/other_user}",
+      "gists_url": "https://api.github.com/users/leejongyoung/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/leejongyoung/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/leejongyoung/subscriptions",
+      "organizations_url": "https://api.github.com/users/leejongyoung/orgs",
+      "repos_url": "https://api.github.com/users/leejongyoung/repos",
+      "events_url": "https://api.github.com/users/leejongyoung/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/leejongyoung/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "committer": {
+      "login": "leejongyoung",
+      "id": 105860712,
+      "node_id": "U_kgDOBk9OaA",
+      "avatar_url": "https://avatars.githubusercontent.com/u/105860712?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/leejongyoung",
+      "html_url": "https://github.com/leejongyoung",
+      "followers_url": "https://api.github.com/users/leejongyoung/followers",
+      "following_url": "https://api.github.com/users/leejongyoung/following{/other_user}",
+      "gists_url": "https://api.github.com/users/leejongyoung/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/leejongyoung/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/leejongyoung/subscriptions",
+      "organizations_url": "https://api.github.com/users/leejongyoung/orgs",
+      "repos_url": "https://api.github.com/users/leejongyoung/repos",
+      "events_url": "https://api.github.com/users/leejongyoung/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/leejongyoung/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "parents": [
+      {
+        "sha": "19b0fe97a5c81d9f448c8b8cdf9afb393a217d65",
+        "url": "https://api.github.com/repos/leejongyoung/egovframe-development/commits/19b0fe97a5c81d9f448c8b8cdf9afb393a217d65",
+        "html_url": "https://github.com/leejongyoung/egovframe-development/commit/19b0fe97a5c81d9f448c8b8cdf9afb393a217d65"
+      }
+    ]
+  }
+]
