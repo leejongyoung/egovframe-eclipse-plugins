@@ -37,7 +37,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends xvfb xauth xdotool libgtk-3-0t64 libxtst6 fonts-dejavu-core
-      - name: Test the MSA wizard with keyboard and mouse
-        run: bash .github/fork-ci/test-msa-selection.sh
+      - name: Test Classic and MSA template wizards with keyboard and mouse
+        run: bash .github/fork-ci/test-template-selection.sh
       - name: Build and test the template module
         run: mvn -B -ntp -f egovframework.dev.imp.templates/pom.xml -Dmaven.compiler.release=17 verify
