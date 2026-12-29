@@ -1,8 +1,10 @@
 package egovframework.boot.dev.imp.ide.wizards.operation;
 
 import java.io.IOException;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
@@ -31,9 +33,28 @@ public class MsaProjectChecksTest {
             MsaProjectChecks.checkBeforeCreation(zip, target);
             Files.createDirectory(target);
             MsaProjectChecks.checkBeforeCreation(zip, target);
+            Path wrapper = target.resolve("gradlew");
+            try (var input = zip.getInputStream(zip.getEntry("gradlew"))) {
+                Files.copy(input, wrapper);
+            }
+            checkWrapperMode(wrapper, "rw-r--r--", "rwxr-xr-x");
+            checkWrapperMode(wrapper, "rw-rw----", "rwxrwx---");
+            checkWrapperMode(wrapper, "rw-------", "rwx------");
+            expectRejected(zip, target, target.toString());
+            Files.delete(wrapper);
             Path existing = Files.writeString(target.resolve("settings.gradle"), "local settings");
             expectRejected(zip, target, target.toString());
             if (!Files.readString(existing).equals("local settings")) throw new AssertionError("Lost existing settings");
+        }
+
+        // The default ZIP filesystem has no POSIX attributes, like a Windows target.
+        try (var fs = FileSystems.newFileSystem(incomplete)) {
+            Path wrapper = Files.writeString(fs.getPath("/gradlew"), "wrapper");
+            boolean executable = Files.isExecutable(wrapper);
+            MsaProjectChecks.ensureWrapperExecutable(wrapper);
+            if (!Files.readString(wrapper).equals("wrapper") || Files.isExecutable(wrapper) != executable) {
+                throw new AssertionError("Changed a non-POSIX wrapper");
+            }
         }
 
         IStatus warning = new Status(IStatus.WARNING, PLUGIN, "Deprecated option");
@@ -52,7 +73,14 @@ public class MsaProjectChecksTest {
                 // Must not report cancellation as a core failure.
             }
         }
-        System.out.println("Passed MSA template, destination, synchronization failure and cancellation checks");
+        System.out.println("Passed MSA template, destination, gradlew permissions, synchronization failure and cancellation checks");
+    }
+
+    private static void checkWrapperMode(Path wrapper, String before, String expected) throws IOException {
+        Files.setPosixFilePermissions(wrapper, PosixFilePermissions.fromString(before));
+        MsaProjectChecks.ensureWrapperExecutable(wrapper);
+        String actual = PosixFilePermissions.toString(Files.getPosixFilePermissions(wrapper));
+        if (!expected.equals(actual)) throw new AssertionError(before + " -> " + actual + ", expected " + expected);
     }
 
     private static void expectRejected(ZipFile zip, Path target, String detail) throws IOException {
