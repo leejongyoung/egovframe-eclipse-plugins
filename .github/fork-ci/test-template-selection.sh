@@ -38,7 +38,10 @@ classic=egovframework.dev.imp.ide
 tests=$(dirname "$0")
 javac --release 21 -proc:none -encoding UTF-8 -cp "$work/lib/*" \
     -sourcepath "$tests:$boot/src:$classic/src:egovframework.dev.imp.core/src" \
-    -d "$work/classes" "$tests/TemplateSelectionTest.java"
+    -d "$work/classes" "$tests/TemplateSelectionTest.java" "$tests/MsaProjectChecksTest.java"
+
+java -cp "$work/classes:$work/lib/*:$boot/src" \
+    egovframework.boot.dev.imp.ide.wizards.operation.MsaProjectChecksTest "$boot/examples" "$work"
 
 GDK_BACKEND=x11 NO_AT_BRIDGE=1 timeout 30s xvfb-run -a -s '-screen 0 1440x900x24' \
     java --enable-native-access=ALL-UNNAMED -Duser.language=en \
