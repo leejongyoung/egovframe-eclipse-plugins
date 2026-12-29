@@ -36,8 +36,10 @@ jobs:
       - name: Install GTK and virtual display
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xvfb xauth xdotool libgtk-3-0t64 libxtst6 fonts-dejavu-core
+          sudo apt-get install -y --no-install-recommends xvfb xauth xdotool libgtk-3-0t64 libxtst6 fonts-dejavu-core openbox dbus-x11 libwebkit2gtk-4.1-0
       - name: Test Classic and MSA template wizards with keyboard and mouse
         run: bash .github/fork-ci/test-template-selection.sh
+      - name: Test wizard inputs and generated Portal project in Eclipse JEE
+        run: bash .github/fork-ci/test-wizard-inputs.sh
       - name: Build and test the template module
         run: mvn -B -ntp -f egovframework.dev.imp.templates/pom.xml -Dmaven.compiler.release=17 verify
