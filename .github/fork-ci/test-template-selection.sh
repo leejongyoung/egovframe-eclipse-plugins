@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Run from the checkout being tested. Compile only the production page and its dependencies.
+# Run from the checkout being tested. Compile only the production pages and their dependencies.
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/lib" "$work/classes"
@@ -33,11 +33,13 @@ fetch org.eclipse.core.resources 3.22.200 0ab02f23810e0fce1ac95110ad7080a890471e
 fetch org.eclipse.core.jobs 3.15.600 accfc3bd0749e9a603a16366bf8430ae1ed442cf8c172f7abbb4d3355c29f662
 fetch org.eclipse.ui.workbench 3.135.100 a8b3d16bae5d361f9f9b2e1c1d5719c82a6dd6f97acdb5836c90f1446360f028
 
-plugin=egovframework.boot.dev.imp.ide
+boot=egovframework.boot.dev.imp.ide
+classic=egovframework.dev.imp.ide
+tests=$(dirname "$0")
 javac --release 21 -proc:none -encoding UTF-8 -cp "$work/lib/*" \
-    -sourcepath "$plugin/src:egovframework.dev.imp.core/src" \
-    -d "$work/classes" "$(dirname "$0")/MsaSelectionTest.java"
+    -sourcepath "$tests:$boot/src:$classic/src:egovframework.dev.imp.core/src" \
+    -d "$work/classes" "$tests/TemplateSelectionTest.java"
 
 GDK_BACKEND=x11 NO_AT_BRIDGE=1 timeout 30s xvfb-run -a -s '-screen 0 1440x900x24' \
     java --enable-native-access=ALL-UNNAMED -Duser.language=en \
-    -cp "$work/classes:$work/lib/*:$plugin/src" MsaSelectionTest "$plugin/examples"
+    -cp "$work/classes:$work/lib/*:$boot/src:$classic/src" TemplateSelectionTest "$boot" "$classic"
