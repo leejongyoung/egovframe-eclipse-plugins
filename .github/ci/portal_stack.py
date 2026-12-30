@@ -19,6 +19,12 @@ SQL = {
     'reservation': 'abf0eddd445f40a4e5c8b3802705ae5901a585b2fce6c8a08610e732c22ffa99',
 }
 ROLES = {'USER': [], 'EMPLOYEE': [34], 'ADMIN': [34, 39, 76, 83]}
+INVENTORY_SCHEMA = '''
+CREATE TABLE IF NOT EXISTS reserve_inventory_result (
+    reserve_id VARCHAR(36) PRIMARY KEY,
+    applied BOOLEAN NOT NULL
+);
+'''
 
 
 @contextmanager
@@ -58,6 +64,7 @@ def seed_database(cid, root_password, password, accounts):
                                           input=plain + '\n', text=True).strip().split(':')[1]
         rows.append(f"(UUID(),'Test {role}','{role.lower()}@example.test','{encoded}','{role}','01',NOW(),NOW())")
     fixtures = f"""
+        {INVENTORY_SCHEMA}
         INSERT INTO user(user_id,user_name,email_addr,encrypted_password,role_id,user_state_code,created_date,modified_date)
           VALUES {','.join(rows)};
         INSERT INTO location(location_id,location_name,use_at,sort_seq,create_date) VALUES (1,'Portal Test',1,1,NOW());
@@ -79,14 +86,15 @@ def infrastructure():
                                       'MYSQL_USER': 'portal', 'MYSQL_PASSWORD': password},
                    '--tmpfs', '/var/lib/mysql') as (db, address), container(
             'rabbitmq:3.13-management', 5672, {'RABBITMQ_DEFAULT_USER': 'portal',
-                                                'RABBITMQ_DEFAULT_PASS': broker}) as (mq, rabbit):
+                                                'RABBITMQ_DEFAULT_PASS': broker},
+            '-p', '127.0.0.1::15672') as (mq, rabbit):
         seed_database(db, root_password, password, accounts)
         subprocess.run(['docker', 'exec', mq, 'rabbitmqctl', 'await_startup'], timeout=90, check=True)
         yield accounts, dict(os.environ, DB_ADDRESS=address, DB_PASSWORD=password,
                              SPRING_RABBITMQ_HOST='127.0.0.1', SPRING_RABBITMQ_PORT=rabbit.split(':')[1],
                              SPRING_RABBITMQ_USERNAME='portal', SPRING_RABBITMQ_PASSWORD=broker,
                              SPRING_SECURITY_USER_NAME='fixture', SPRING_SECURITY_USER_PASSWORD=secrets.token_hex(24),
-                             TOKEN_SECRET=secrets.token_hex(48))
+                             TOKEN_SECRET=secrets.token_hex(48)), db, mq
 
 
 def configure(root, discovery, gateway):
@@ -113,9 +121,12 @@ resilience4j.timelimiter.instances.board.timeout-duration=10s
         driver = 'r2dbc' if name.startswith('reserve-') else 'jdbc'
         prefix = 'spring.r2dbc' if driver == 'r2dbc' else 'spring.datasource'
         schema = 'reservation' if name in ('reserve-request', 'reserve-check') else 'msaportal'
-        (repo / f'{name}-service-linked.properties').write_text(
-            f'{prefix}.url={driver}:mysql://${{DB_ADDRESS}}/{schema}?serverTimezone=Asia/Seoul\n'
-            f'{prefix}.username=portal\n{prefix}.password=${{DB_PASSWORD}}\n')
+        settings = (f'{prefix}.url={driver}:mysql://${{DB_ADDRESS}}/{schema}?serverTimezone=Asia/Seoul\n'
+                    f'{prefix}.username=portal\n{prefix}.password=${{DB_PASSWORD}}\n')
+        if name == 'reserve-item':
+            settings += ('eureka.instance.instance-id=linked-inventory\n'
+                         'spring.cloud.stream.bindings.reserveRequest-in-0.consumer.concurrency=2\n')
+        (repo / f'{name}-service-linked.properties').write_text(settings)
 
 
 def registered(port, env, expected):
@@ -135,28 +146,69 @@ def registered(port, env, expected):
         time.sleep(0.5)
 
 
-def verify_roles(port, accounts):
-    base = f'http://127.0.0.1:{port}/'
-    for role, roots in ROLES.items():
-        headers = {'Content-Type': 'application/json', 'X-Site-Id': '3' if role == 'USER' else '1'}
-        body = {'email': role.lower() + '@example.test', 'password': accounts[role], 'provider': 'email'}
-        with urlopen(Request(base + 'user-service/login', json.dumps(body).encode(), headers), timeout=30) as login:
+class Client:
+    def __init__(self, port, role, password):
+        self.base = f'http://127.0.0.1:{port}/'
+        self.headers = {'Content-Type': 'application/json', 'X-Site-Id': '3' if role == 'USER' else '1'}
+        body = {'email': role.lower() + '@example.test', 'password': password, 'provider': 'email'}
+        request = Request(self.base + 'user-service/login', json.dumps(body).encode(), self.headers)
+        with urlopen(request, timeout=30) as login:
             if login.status != 200 or not login.headers['access-token'] or not login.headers['token-id']:
                 raise RuntimeError(f'{role}: login failed')
-            headers['Authorization'] = login.headers['access-token']
-            user_id = login.headers['token-id']
+            self.headers['Authorization'] = login.headers['access-token']
+            self.user_id = login.headers['token-id']
 
-        def api(path, body=None, method='GET', status=200):
-            data = json.dumps(body).encode() if body is not None else None
-            try:
-                with urlopen(Request(base + path, data, headers, method=method), timeout=30) as response:
-                    if response.status != status:
-                        raise RuntimeError(f'{role} {method} {path}: unexpected HTTP {response.status}')
-                    return json.load(response) if status != 204 else None
-            except HTTPError as error:
-                if error.code != status:
-                    raise
+    def api(self, path, body=None, method='GET', status=200):
+        data = json.dumps(body).encode() if body is not None else None
+        try:
+            with urlopen(Request(self.base + path, data, self.headers, method=method), timeout=30) as response:
+                if response.status != status:
+                    raise RuntimeError(f'{method} {path}: unexpected HTTP {response.status}')
+                return json.load(response) if status != 204 else None
+        except HTTPError as error:
+            if error.code != status:
+                raise
 
+    def reserve(self, initial, qty):
+        body = {key: initial[key] for key in ('reserveItemId', 'locationId', 'categoryId', 'totalQty',
+                'reserveMethodId', 'reserveMeansId', 'operationStartDate', 'operationEndDate',
+                'requestStartDate', 'requestEndDate', 'isPeriod', 'periodMaxCount')}
+        start = datetime.now().replace(microsecond=0) + timedelta(days=1)
+        body.update(reserveStartDate=start.isoformat(), reserveEndDate=(start + timedelta(hours=1)).isoformat(),
+                    reserveQty=qty, reservePurposeContent='Integration')
+        booking = self.api(REQUESTS, body, 'POST', 201)
+        return str(UUID(booking['reserveId']))
+
+    def result(self, rid):
+        stream = Request(f'{self.base}{REQUESTS}/direct/{rid}', headers={**self.headers, 'Accept': 'text/event-stream'})
+        deadline = time.monotonic() + 45
+        with urlopen(stream, timeout=30) as events:
+            if events.headers.get_content_type() != 'text/event-stream':
+                raise RuntimeError('Reservation stream is not SSE')
+            for line in events:
+                if time.monotonic() >= deadline:
+                    break
+                if not line.startswith(b'data:') or line[5:].strip() == b'no news is good news':
+                    continue
+                if line[5:].strip() not in (b'true', b'false'):
+                    raise RuntimeError('Unexpected reservation result')
+                return line[5:].strip() == b'true'
+        raise RuntimeError('Missing RabbitMQ reservation result')
+
+    def cancel(self, rid):
+        self.api(CHECKS + 'cancel/' + rid, {'reasonCancelContent': 'Test complete'}, 'PUT', 204)
+
+
+ITEM = 'reserve-item-service/api/v1/reserve-items/1'
+REQUESTS = 'reserve-request-service/api/v1/requests'
+CHECKS = 'reserve-check-service/api/v1/reserves/'
+
+
+def verify_roles(port, accounts):
+    clients = {}
+    for role, roots in ROLES.items():
+        client = clients[role] = Client(port, role, accounts[role])
+        api = client.api
         for site, expected in ((1, roots), (3, [65, 66, 67, 78, 115])):
             if [m['id'] for m in api(f'portal-service/api/v1/menu-roles/{site}')] != expected:
                 raise RuntimeError(f'{role}: wrong menu for site {site}')
@@ -168,45 +220,23 @@ def verify_roles(port, accounts):
             raise RuntimeError('Administrator role list is incomplete')
         print(f'{role}: login 200, admin roots {len(roots)}, boards 4, roles HTTP {status}', flush=True)
         if role == 'USER':
-            verify_reservation(base, headers, api, user_id)
+            verify_reservation(client)
+    return clients
 
 
-def verify_reservation(base, headers, api, user_id):
-    item = 'reserve-item-service/api/v1/reserve-items/1'
-    requests = 'reserve-request-service/api/v1/requests'
-    checks = 'reserve-check-service/api/v1/reserves/'
-    initial = api(item)
+def verify_reservation(client):
+    initial = client.api(ITEM)
     if initial['inventoryQty'] != 10:
         raise RuntimeError('Incorrect initial stock')
-    body = {key: initial[key] for key in ('reserveItemId', 'locationId', 'categoryId', 'totalQty',
-            'reserveMethodId', 'reserveMeansId', 'operationStartDate', 'operationEndDate',
-            'requestStartDate', 'requestEndDate', 'isPeriod', 'periodMaxCount')}
-    start = datetime.now().replace(microsecond=0) + timedelta(days=1)
-    body.update(reserveStartDate=start.isoformat(), reserveEndDate=(start + timedelta(hours=1)).isoformat(),
-                reserveQty=1, reservePurposeContent='Integration', userEmail='user@example.test')
-    booking = api(requests, body, 'POST', 201)
-    rid = str(UUID(booking['reserveId']))
-    stream = Request(f'{base}{requests}/direct/{rid}', headers={**headers, 'Accept': 'text/event-stream'})
-    deadline = time.monotonic() + 45
-    with urlopen(stream, timeout=30) as events:
-        if events.headers.get_content_type() != 'text/event-stream':
-            raise RuntimeError('Reservation stream is not SSE')
-        for line in events:
-            if time.monotonic() >= deadline:
-                raise RuntimeError('No RabbitMQ reservation result')
-            if not line.startswith(b'data:') or line[5:].strip() == b'no news is good news':
-                continue
-            if line[5:].strip() != b'true':
-                raise RuntimeError('Reservation stream returned an unsuccessful result')
-            break
-        else:
-            raise RuntimeError('Reservation result stream closed before success')
+    rid = client.reserve(initial, 1)
+    if not client.result(rid):
+        raise RuntimeError('Reservation failed')
     for state, quantity in (('approve', 9), ('cancel', 10)):
         if state == 'cancel':
-            api(checks + 'cancel/' + rid, {'reasonCancelContent': 'Test complete'}, 'PUT', 204)
-        detail = api(checks + rid)
-        if (detail['reserveId'] != rid or detail['userId'] != user_id or detail['userName'] != 'Test USER'
+            client.cancel(rid)
+        detail = client.api(CHECKS + rid)
+        if (detail['reserveId'] != rid or detail['userId'] != client.user_id or detail['userName'] != 'Test USER'
                 or detail['reserveItem']['reserveItemName'] != 'Education' or detail['reserveQty'] != 1
-                or detail['reserveStatusId'] != state or api(item)['inventoryQty'] != quantity):
+                or detail['reserveStatusId'] != state or client.api(ITEM)['inventoryQty'] != quantity):
             raise RuntimeError(f'Incorrect reservation or inventory after {state}')
     print('Reservation: HTTP 201, RabbitMQ SSE true, approve 200, cancel 204, stock 10 -> 9 -> 10', flush=True)

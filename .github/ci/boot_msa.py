@@ -153,6 +153,19 @@ def generate(archives, root, boot):
             after = java_source(before)
             if before != after:
                 path.write_text(after)
+    # Both distributions contain the same inventory consumer and repositories.
+    subprocess.run(['patch', '-f', '-F', '0', '-p1', '-i', str(Path(__file__).resolve().with_name('reservation.patch'))],
+                   cwd=root, check=True)
+    resources = root / 'msa-reserve-item-service/src/main/resources'
+    with (resources / 'schema.sql').open('a') as sql:
+        sql.write(portal_stack.INVENTORY_SCHEMA)
+    with (resources / 'application.yml').open('a') as yaml:
+        yaml.write('''
+spring.rabbitmq.publisher-confirm-type: correlated
+spring.rabbitmq.publisher-returns: true
+spring.cloud.stream.rabbit.bindings.inventoryUpdated-out-0.producer.useConfirmHeader: true
+spring.cloud.stream.rabbit.bindings.reserveRequest-in-0.consumer.requeueRejected: true
+''')
     client = root / 'msa-reserve-check-service/src/main/java/org/egovframe/cloud/reservechecksevice/config'
     shutil.copyfile(Path(__file__).with_name('ReserveItemClientConfig.java'), client / 'ReserveItemClientConfig.java')
     # Aggregate independent wizard projects so Gradle resolves the plugins once.
@@ -313,7 +326,7 @@ def running(root, service, boot, *, env=None, config_port=None, port=0):
                 else:
                     raise RuntimeError(f'{service} did not start')
             check_http(service, port)
-            yield port
+            yield port, app
         except Exception:
             if env is None:
                 for line in log.read_text(errors='replace')[-12000:].splitlines():
@@ -360,22 +373,40 @@ def verify_menus(port):
 
 def linked_portal(root, boot, serve_port):
     with ExitStack() as stack:
-        accounts, env = stack.enter_context(portal_stack.infrastructure())
-        discovery = stack.enter_context(running(root, 'discovery', boot, env=env, port=free_port()))
+        accounts, env, db, broker = stack.enter_context(portal_stack.infrastructure())
+        discovery, _ = stack.enter_context(running(root, 'discovery', boot, env=env, port=free_port()))
         gateway = serve_port or free_port()
         portal_stack.configure(root, discovery, gateway)
-        config = stack.enter_context(running(root, 'config', boot, env=env))
+        config, _ = stack.enter_context(running(root, 'config', boot, env=env))
         peers = {}
+        processes = {}
+
+        def start(name, port=0):
+            peers[name], processes[name] = stack.enter_context(
+                running(root, name, boot, env=env, config_port=config, port=port))
+
         for service in SERVICES:
             if service.endswith('-service'):
-                peers[service] = stack.enter_context(running(root, service, boot, env=env, config_port=config))
+                start(service)
         portal_stack.registered(discovery, env, peers)
-        peers['apigateway'] = stack.enter_context(running(root, 'apigateway', boot, env=env,
-                                                          config_port=config, port=gateway))
+        start('apigateway', gateway)
         portal_stack.registered(discovery, env, peers)
         print('Portal: 9 services UP, Config, Eureka 7/7, MySQL, RabbitMQ', flush=True)
         verify_menus(gateway)
-        portal_stack.verify_roles(gateway, accounts)
+        clients = portal_stack.verify_roles(gateway, accounts)
+        if not serve_port:
+            from portal_recovery import verify_recovery
+
+            def stop_inventory():
+                inventory = processes['reserve-item-service']
+                inventory.kill()
+                inventory.wait(timeout=15)
+
+            def restart_inventory():
+                start('reserve-item-service', peers['reserve-item-service'])
+                portal_stack.registered(discovery, env, peers)
+
+            verify_recovery(clients, db, broker, env, stop_inventory, restart_inventory)
         if serve_port:
             credentials = root / 'browser-accounts.json'
             credentials.touch(mode=0o600)
@@ -399,7 +430,7 @@ def main():
         subprocess.run(['gradle', '--no-daemon', '--max-workers=2', 'build'], cwd=root, check=True)
         if args.serve_portal is None:
             for service in SERVICES:
-                with running(root, service, args.boot) as port:
+                with running(root, service, args.boot) as (port, _):
                     print(f'{service} | Boot {args.boot} | Java 17 | HTTP {port} UP', flush=True)
         if args.portal_menu or args.serve_portal is not None:
             linked_portal(root, args.boot, args.serve_portal)

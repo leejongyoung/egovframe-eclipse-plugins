@@ -1,0 +1,285 @@
+diff -r src/msa-reserve-item-service/src/main/java/org/egovframe/cloud/reserveitemservice/config/ReserveEventConfig.java patched/msa-reserve-item-service/src/main/java/org/egovframe/cloud/reserveitemservice/config/ReserveEventConfig.java
+--- src/msa-reserve-item-service/src/main/java/org/egovframe/cloud/reserveitemservice/config/ReserveEventConfig.java	2026-12-31 05:16:19.259507694 +0900
++++ patched/msa-reserve-item-service/src/main/java/org/egovframe/cloud/reserveitemservice/config/ReserveEventConfig.java	2026-12-31 05:20:48.607891613 +0900
+@@ -1,16 +1,19 @@
+ package org.egovframe.cloud.reserveitemservice.config;
+ 
+ 
++import java.time.Duration;
++import java.util.concurrent.TimeUnit;
+ import java.util.function.Consumer;
+ 
+ import org.egovframe.cloud.reserveitemservice.api.reserveItem.dto.ReserveSaveRequestDto;
+ import org.egovframe.cloud.reserveitemservice.service.reserveItem.ReserveItemService;
+-import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.amqp.rabbit.connection.CorrelationData;
++import org.springframework.amqp.support.AmqpHeaders;
++import org.springframework.cloud.stream.function.StreamBridge;
+ import org.springframework.context.annotation.Bean;
+ import org.springframework.context.annotation.Configuration;
++import org.springframework.messaging.support.MessageBuilder;
+ 
+-import lombok.extern.slf4j.Slf4j;
+-
+ /**
+  * org.egovframe.cloud.reserverequestservice.config.ReserveEventConfig
+  *
+@@ -29,28 +32,27 @@
+  *  2026/06/26    이백행          [2026년 컨트리뷰션] @Bean 메서드의 불필요한 public 접근제어자 제거
+  * </pre>
+  */
+-@Slf4j
+ @Configuration
+ public class ReserveEventConfig {
+ 
+-    @Autowired
+-    private ReserveItemService reserveItemService;
+-
+-    /**
+-     * 예약 신청 후 재고 변경에 대한 consumer
+-     *
+-     * @return
+-     */
+     @Bean
+-    Consumer<ReserveSaveRequestDto> reserveRequest() {
+-        return reserveSaveRequestDto -> {
+-            log.info("receive data => {}", reserveSaveRequestDto);
+-            reserveItemService.updateInventoryThenSendMessage(
+-                    reserveSaveRequestDto.getReserveItemId(),
+-                    reserveSaveRequestDto.getReserveQty(),
+-                    reserveSaveRequestDto.getReserveId())
+-                    .subscribe();
++    Consumer<ReserveSaveRequestDto> reserveRequest(ReserveItemService inventory, StreamBridge stream) {
++        return request -> {
++            String id = request.getReserveId();
++            // Rabbit 리스너가 반환되기 전에 DB 커밋과 결과 발행 확인을 끝냅니다.
++            Boolean applied = inventory.applyReservation(request.getReserveItemId(), request.getReserveQty(), id)
++                    .block(Duration.ofSeconds(15));
++            CorrelationData confirmation = new CorrelationData();
++            var result = MessageBuilder.withPayload(RequestMessage.builder()
++                            .reserveId(id).isItemUpdated(applied).build())
++                    .setHeader("reserveUUID", id)
++                    .setHeader(AmqpHeaders.PUBLISH_CONFIRM_CORRELATION, confirmation)
++                    .build();
++            if (!stream.send("inventoryUpdated-out-0", result)
++                    || !confirmation.getFuture().orTimeout(10, TimeUnit.SECONDS).join().isAck()
++                    || confirmation.getReturned() != null) {
++                throw new IllegalStateException("재고 처리 결과를 전달하지 못했습니다.");
++            }
+         };
+     }
+-
+ }
+diff -r src/msa-reserve-item-service/src/main/java/org/egovframe/cloud/reserveitemservice/domain/reserveItem/ReserveItemRepository.java patched/msa-reserve-item-service/src/main/java/org/egovframe/cloud/reserveitemservice/domain/reserveItem/ReserveItemRepository.java
+--- src/msa-reserve-item-service/src/main/java/org/egovframe/cloud/reserveitemservice/domain/reserveItem/ReserveItemRepository.java	2026-12-31 05:16:19.260417241 +0900
++++ patched/msa-reserve-item-service/src/main/java/org/egovframe/cloud/reserveitemservice/domain/reserveItem/ReserveItemRepository.java	2026-12-31 05:20:48.604801263 +0900
+@@ -1,6 +1,9 @@
+ package org.egovframe.cloud.reserveitemservice.domain.reserveItem;
+ 
++import org.springframework.data.r2dbc.repository.Modifying;
++import org.springframework.data.r2dbc.repository.Query;
+ import org.springframework.data.r2dbc.repository.R2dbcRepository;
++import reactor.core.publisher.Mono;
+ 
+ /**
+  * org.egovframe.cloud.reserveitemservice.domain.reserveItem.ReserveItemRepository
+@@ -21,4 +24,13 @@
+  */
+ public interface ReserveItemRepository extends R2dbcRepository<ReserveItem, Long>, ReserveItemRepositoryCustom {
+ 
++    @Query("SELECT * FROM reserve_item WHERE reserve_item_id = :itemId FOR UPDATE")
++    Mono<ReserveItem> lockItem(Long itemId);
++
++    @Query("SELECT applied FROM reserve_inventory_result WHERE reserve_id = :reserveId")
++    Mono<Boolean> findDecision(String reserveId);
++
++    @Modifying
++    @Query("INSERT INTO reserve_inventory_result (reserve_id, applied) VALUES (:reserveId, :applied)")
++    Mono<Void> recordDecision(String reserveId, boolean applied);
+ }
+diff -r src/msa-reserve-item-service/src/main/java/org/egovframe/cloud/reserveitemservice/service/reserveItem/ReserveItemService.java patched/msa-reserve-item-service/src/main/java/org/egovframe/cloud/reserveitemservice/service/reserveItem/ReserveItemService.java
+--- src/msa-reserve-item-service/src/main/java/org/egovframe/cloud/reserveitemservice/service/reserveItem/ReserveItemService.java	2026-12-31 05:16:19.261036703 +0900
++++ patched/msa-reserve-item-service/src/main/java/org/egovframe/cloud/reserveitemservice/service/reserveItem/ReserveItemService.java	2026-12-31 05:20:48.606269479 +0900
+@@ -1,10 +1,8 @@
+ package org.egovframe.cloud.reserveitemservice.service.reserveItem;
+ 
+-import java.time.Duration;
+ import java.util.Collection;
+ import java.util.Map;
+ 
+-import org.egovframe.cloud.common.exception.BusinessMessageException;
+ import org.egovframe.cloud.reactive.service.ReactiveAbstractService;
+ import org.egovframe.cloud.reserveitemservice.api.reserveItem.dto.ReserveItemListResponseDto;
+ import org.egovframe.cloud.reserveitemservice.api.reserveItem.dto.ReserveItemMainResponseDto;
+@@ -13,21 +11,16 @@
+ import org.egovframe.cloud.reserveitemservice.api.reserveItem.dto.ReserveItemResponseDto;
+ import org.egovframe.cloud.reserveitemservice.api.reserveItem.dto.ReserveItemSaveRequestDto;
+ import org.egovframe.cloud.reserveitemservice.api.reserveItem.dto.ReserveItemUpdateRequestDto;
+-import org.egovframe.cloud.reserveitemservice.config.RequestMessage;
+ import org.egovframe.cloud.reserveitemservice.domain.reserveItem.ReserveItem;
+ import org.egovframe.cloud.reserveitemservice.domain.reserveItem.ReserveItemRepository;
+-import org.springframework.cloud.stream.function.StreamBridge;
+ import org.springframework.data.domain.Page;
+ import org.springframework.data.domain.PageImpl;
+ import org.springframework.data.domain.Pageable;
+-import org.springframework.messaging.support.MessageBuilder;
+ import org.springframework.stereotype.Service;
+ import org.springframework.transaction.annotation.Transactional;
+ 
+ import lombok.RequiredArgsConstructor;
+-import lombok.extern.slf4j.Slf4j;
+ import reactor.core.publisher.Mono;
+-import reactor.core.scheduler.Schedulers;
+ 
+ /**
+  * org.egovframe.cloud.reserveitemservice.service.reserveItem.ReserveItemService
+@@ -46,7 +39,6 @@
+  *  2021/09/13    shinmj       최초 생성
+  * </pre>
+  */
+-@Slf4j
+ @RequiredArgsConstructor
+ @Transactional
+ @Service
+@@ -54,11 +46,8 @@
+ 
+     private static final String RESERVE_CATEGORY_CODE = "reserve-category";
+     private static final String RESERVE_CATEGORY_CODE_ALL = "all";
+-    private static final String INVENTORY_UPDATED_BINDING_NAME = "inventoryUpdated-out-0";
+-    private static final String EVENT_HEADER_NAME = "reserveUUID";
+ 
+     private final ReserveItemRepository reserveItemRepository;
+-    private final StreamBridge streamBridge;
+ 
+ 
+     /**
+@@ -159,7 +148,7 @@
+      * @return
+      */
+     public Mono<Boolean> updateInventory(Long reserveItemId, Integer reserveQty) {
+-        return reserveItemRepository.findById(reserveItemId)
++        return reserveItemRepository.lockItem(reserveItemId)
+                 .switchIfEmpty(monoResponseStatusEntityNotFoundException(reserveItemId))
+                 .flatMap(reserveItem -> {
+                     int qty = reserveItem.getInventoryQty() - reserveQty;
+@@ -170,35 +159,19 @@
+                 });
+     }
+ 
+-    /**
+-     * 예약 신청(사용자) 시 재고 변경
+-     *
+-     * @param reserveItemId
+-     * @param reserveQty
+-     * @return
+-     */
+-    public Mono<Void> updateInventoryThenSendMessage(Long reserveItemId, Integer reserveQty, String reserveId) {
+-        return reserveItemRepository.findById(reserveItemId)
+-                .switchIfEmpty(monoResponseStatusEntityNotFoundException(reserveItemId))
+-                .flatMap(reserveItem -> {
+-                    String validate = reserveItem.validate(reserveQty);
+-                    if (!"valid".equals(validate)) {
+-                        return Mono.error(new BusinessMessageException(getMessage(validate)));
+-                    }
+-                    return Mono.just(reserveItem.updateInventoryQty(reserveQty));
+-                })
+-                .flatMap(reserveItemRepository::save)
+-                .delayElement(Duration.ofSeconds(5))
+-                .publishOn(Schedulers.boundedElastic())
+-                .doOnNext(reserveItem -> {
+-                    log.info("reserve item inventory updated success");
+-                    sendMessage(reserveId, true);
+-                })
+-                .doOnError(throwable -> {
+-                    log.info("reserve item inventory updated fail = {}", throwable.getMessage());
+-                    sendMessage(reserveId, false);
+-                }).then();
+-
++    // 같은 물품의 신청과 취소를 직렬화하고 재고와 처리 결과를 함께 커밋합니다.
++    public Mono<Boolean> applyReservation(Long itemId, Integer quantity, String reserveId) {
++        return reserveItemRepository.lockItem(itemId)
++                .switchIfEmpty(monoResponseStatusEntityNotFoundException(itemId))
++                .flatMap(item -> reserveItemRepository.findDecision(reserveId)
++                        .switchIfEmpty(Mono.defer(() -> {
++                            boolean accepted = quantity != null && quantity > 0 && "valid".equals(item.validate(quantity));
++                            Mono<Void> change = accepted
++                                    ? reserveItemRepository.save(item.updateInventoryQty(quantity)).then()
++                                    : Mono.empty();
++                            return change.then(reserveItemRepository.recordDecision(reserveId, accepted))
++                                    .thenReturn(accepted);
++                        })));
+     }
+ 
+     /**
+@@ -250,20 +223,4 @@
+         return Mono.just(ReserveItemListResponseDto.builder().entity(reserveItem).build());
+     }
+ 
+-    /**
+-     * 재고 변경 성공 여부 이벤트 발생
+-     *
+-     * @param reserveId
+-     * @param isItemUpdated
+-     */
+-    private void sendMessage(String reserveId, Boolean isItemUpdated) {
+-        streamBridge.send(INVENTORY_UPDATED_BINDING_NAME,
+-            MessageBuilder.withPayload(
+-                RequestMessage.builder()
+-                    .reserveId(reserveId)
+-                    .isItemUpdated(isItemUpdated)
+-                    .build())
+-                .setHeader(EVENT_HEADER_NAME, reserveId).build());
+-    }
+-
+ }
+diff -r src/msa-reserve-request-service/src/main/java/org/egovframe/cloud/reserverequestservice/domain/ReserveRepository.java patched/msa-reserve-request-service/src/main/java/org/egovframe/cloud/reserverequestservice/domain/ReserveRepository.java
+--- src/msa-reserve-request-service/src/main/java/org/egovframe/cloud/reserverequestservice/domain/ReserveRepository.java	2026-12-31 05:16:19.265154851 +0900
++++ patched/msa-reserve-request-service/src/main/java/org/egovframe/cloud/reserverequestservice/domain/ReserveRepository.java	2026-12-31 05:20:48.608810702 +0900
+@@ -1,6 +1,9 @@
+ package org.egovframe.cloud.reserverequestservice.domain;
+ 
++import org.springframework.data.r2dbc.repository.Modifying;
++import org.springframework.data.r2dbc.repository.Query;
+ import org.springframework.data.r2dbc.repository.R2dbcRepository;
++import reactor.core.publisher.Mono;
+ 
+ /**
+  * org.egovframe.cloud.reserverequestservice.domain.Reserve
+@@ -20,4 +23,11 @@
+  * </pre>
+  */
+ public interface ReserveRepository extends R2dbcRepository<Reserve, String>, ReserveRepositoryCustom {
++    @Modifying
++    @Query("UPDATE reserve SET reserve_status_id = :status WHERE reserve_id = :id AND reserve_status_id = 'request'")
++    Mono<Void> completePending(String id, String status);
++
++    @Modifying
++    @Query("DELETE FROM reserve WHERE reserve_id = :id AND reserve_status_id = 'request'")
++    Mono<Void> rejectPending(String id);
+ }
+diff -r src/msa-reserve-request-service/src/main/java/org/egovframe/cloud/reserverequestservice/service/ReserveService.java patched/msa-reserve-request-service/src/main/java/org/egovframe/cloud/reserverequestservice/service/ReserveService.java
+--- src/msa-reserve-request-service/src/main/java/org/egovframe/cloud/reserverequestservice/service/ReserveService.java	2026-12-31 05:16:19.265570562 +0900
++++ patched/msa-reserve-request-service/src/main/java/org/egovframe/cloud/reserverequestservice/service/ReserveService.java	2026-12-31 05:20:48.609425580 +0900
+@@ -172,10 +172,7 @@
+      */
+     public Mono<Void> updateStatus(String reserveId, ReserveStatus reserveStatus) {
+         log.info("update : {} , {}", reserveId, reserveStatus);
+-        return reserveRepository.findById(reserveId)
+-                .map(reserve -> reserve.updateStatus(reserveStatus.getKey()))
+-                .flatMap(reserveRepository::save)
+-                .then();
++        return reserveRepository.completePending(reserveId, reserveStatus.getKey());
+     }
+ 
+     /**
+@@ -186,9 +183,7 @@
+      */
+     public Mono<Void> delete(String reserveId) {
+         log.info("delete {}", reserveId);
+-        return reserveRepository.findById(reserveId)
+-                .flatMap(reserveRepository::delete)
+-                .then();
++        return reserveRepository.rejectPending(reserveId);
+     }
+ 
+     /**

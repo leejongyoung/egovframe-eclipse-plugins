@@ -300,7 +300,7 @@ Simple Backend, Device API, MSA 포털, 일반·모바일 WAR 검증은 [Java CI
 
 ### MSA 사용자 포털 메뉴
 
-빈 H2에는 공개 메뉴의 권한 정보가 없습니다. Gradle 9.9.4, Docker, `htpasswd`(Ubuntu의 `apache2-utils`)를 준비하고 다음 명령으로 9개 서비스를 함께 실행하세요.
+빈 H2에는 공개 메뉴의 권한 정보가 없습니다. Gradle 9.9.4, Docker, `patch`, `htpasswd`(Ubuntu의 `apache2-utils`)를 준비하고 다음 명령으로 9개 서비스를 함께 실행하세요.
 
 ```sh
 python3 .github/ci/boot_msa.py 4.2.1 egovframework.boot.dev.imp.ide/examples --serve-portal 8000
@@ -309,6 +309,8 @@ python3 .github/ci/boot_msa.py 4.2.1 egovframework.boot.dev.imp.ide/examples --s
 [공식 초기 데이터](https://github.com/eGovFramework/egovframe-msa-edu/tree/e7549c2fb267a354fd86977973d1b19b55db7efb/docker-compose/mysql) `msaportal.sql`과 `reservation.sql`의 SHA-256을 확인한 뒤 임시 MySQL 8.4에 적용합니다. Config·Eureka·Gateway를 통해 공개 메뉴와 게시판 링크, 비로그인 접근 거부, 일반 사용자·내부 사용자·관리자의 메뉴와 권한을 확인합니다. 교육 예약은 RabbitMQ 결과 수신부터 상세 조회·취소·재고 복구까지 검사합니다.
 
 사용자 포털의 `SERVER_API_URL`을 `http://127.0.0.1:8000`으로 설정하고 `/auth/login`을 여세요. 실행 터미널에 표시된 임시 파일에서 테스트 계정을 확인하세요. Enter를 누르면 앱과 로컬 전용 MySQL·RabbitMQ 컨테이너, 계정 파일을 삭제합니다. `--serve-portal 8000` 대신 `--portal-menu`를 지정하면 9개 서비스의 개별 검사와 연동 검사 후 자동 종료합니다.
+
+`--portal-menu`에서는 임시 환경의 재고 10개에 두 사용자가 6개씩 동시 신청해 한 건만 승인되는지 확인합니다. 동시 취소와 메시지 재전달 뒤 재고가 10개인지도 검사합니다. 별도 신청 처리 중 임시 물품 서비스를 강제 종료하고 RabbitMQ를 재시작한 뒤 재신청 없이 한 번만 차감되는지 확인합니다. `--serve-portal`에서는 장애를 일으키지 않습니다. 변경은 Boot 4 검사용 생성 사본에만 적용하며 원본 ZIP은 그대로 유지합니다.
 
 ## 참조
 1. [개발환경 가이드](https://www.egovframe.go.kr/docs/5.0/egovframe-development/)
