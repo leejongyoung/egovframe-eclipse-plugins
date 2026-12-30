@@ -67,6 +67,14 @@ def generate_pom(path, boot):
     ET.SubElement(mybatis, MAVEN + 'groupId').text = 'org.mybatis'
     ET.SubElement(mybatis, MAVEN + 'artifactId').text = 'mybatis-spring'
     ET.SubElement(mybatis, MAVEN + 'version').text = '4.1.0'
+    # javac 23+ no longer discovers processors implicitly on the classpath.
+    compiler = ET.SubElement(root.find(f'{MAVEN}build/{MAVEN}plugins'), MAVEN + 'plugin')
+    ET.SubElement(compiler, MAVEN + 'artifactId').text = 'maven-compiler-plugin'
+    config = ET.SubElement(compiler, MAVEN + 'configuration')
+    processor = ET.SubElement(ET.SubElement(config, MAVEN + 'annotationProcessorPaths'), MAVEN + 'path')
+    ET.SubElement(processor, MAVEN + 'groupId').text = 'org.projectlombok'
+    ET.SubElement(processor, MAVEN + 'artifactId').text = 'lombok'
+    ET.SubElement(processor, MAVEN + 'version').text = '${lombok.version}'
     ET.register_namespace('', MAVEN[1:-1])
     ET.indent(tree)
     tree.write(path, encoding='utf-8', xml_declaration=True)
