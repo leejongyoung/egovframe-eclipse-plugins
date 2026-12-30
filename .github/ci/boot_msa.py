@@ -453,13 +453,22 @@ def linked_portal(root, boot, serve_port):
                 snapshots = portal_disaster.backup(backups, volumes, db, mq)
 
         # Both source volumes have been removed. Do not seed the replacement stores.
+        import portal_online
         with portal_stack.volume() as mysql, portal_stack.volume() as rabbit:
             restored = (mysql, rabbit)
             portal_disaster.restore(snapshots, restored)
             with portal_stack.infrastructure(free_port(), credentials, restored, seed=False) as (env, db, mq):
                 portal_disaster.verify_snapshot(bookings, db, mq, env)
                 with services(root, boot, None, env, pause_dispatch=False) as (gateway, _, _):
-                    portal_disaster.verify_restored(gateway, accounts, bookings, db, env)
+                    clients = portal_disaster.verify_restored(gateway, accounts, bookings, db, env)
+                    target = portal_online.new_target(backups, credentials, free_port())
+                    snapshot = portal_online.capture(backups, clients, db, mq, env, target)
+
+        # No access to either original store during the point-in-time recovery.
+        env, db, mq = target
+        portal_online.restore(snapshot, env, db, mq)
+        with services(root, boot, None, env, pause_dispatch=False) as (gateway, _, _):
+            portal_online.verify(gateway, accounts, snapshot, db, mq, env)
 
 
 def main():

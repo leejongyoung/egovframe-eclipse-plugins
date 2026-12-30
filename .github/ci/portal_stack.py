@@ -101,13 +101,13 @@ def seed_database(cid, root_password, password, accounts):
 
 
 def fixture():
-    return {role: 'Egov!4' + secrets.token_hex(12) for role in ROLES}, secrets.token_hex(24), secrets.token_hex(24)
+    accounts = {role: 'Egov!4' + secrets.token_hex(12) for role in ROLES}
+    return accounts, secrets.token_hex(24), secrets.token_hex(24), secrets.token_hex(24)
 
 
 @contextmanager
 def infrastructure(mysql_port, credentials, volumes, *, seed):
-    accounts, password, broker = credentials
-    root_password = secrets.token_hex(24)
+    accounts, password, broker, root_password = credentials
     with container('mysql:8.4', 3306, {'MYSQL_ROOT_PASSWORD': root_password, 'MYSQL_DATABASE': 'msaportal',
                                       'MYSQL_USER': 'portal', 'MYSQL_PASSWORD': password},
                    '--volume', f'{volumes[0]}:/var/lib/mysql', host_port=mysql_port) as (db, address), container(

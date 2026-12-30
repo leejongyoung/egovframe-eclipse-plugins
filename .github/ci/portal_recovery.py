@@ -55,8 +55,9 @@ class Broker:
         self.headers = {'Authorization': 'Basic ' + base64.b64encode(f'portal:{password}'.encode()).decode(),
                         'Content-Type': 'application/json'}
 
-    def request(self, path, data, method='POST'):
-        request = Request(self.base + path, json.dumps(data).encode(), self.headers, method=method)
+    def request(self, path, data=None, method='POST'):
+        body = json.dumps(data).encode() if data is not None else None
+        request = Request(self.base + path, body, self.headers, method=method)
         with urlopen(request, timeout=10) as response:
             raw = response.read()
             return json.loads(raw) if raw else None
@@ -78,14 +79,18 @@ class Broker:
             time.sleep(0.2)
         raise RuntimeError(f'No message received on {name}')
 
+    def publish(self, message):
+        sent = self.request('exchanges/%2F/reserve-request.topic/publish', {
+            'routing_key': message['routing_key'], 'payload': message['payload'],
+            'payload_encoding': message['payload_encoding'],
+            'properties': {'content_type': 'application/json', 'delivery_mode': 2}})
+        if not sent['routed']:
+            raise RuntimeError('Reservation was not routed')
+
     def redeliver(self, message, rid, accepted):
         # Observe the final reply, not just acceptance by the first exchange.
         self.bind('replies', 'success-or-not.direct', rid)
-        sent = self.request('exchanges/%2F/reserve-request.topic/publish', {
-            'routing_key': message['routing_key'], 'payload': message['payload'],
-            'payload_encoding': message['payload_encoding'], 'properties': {'content_type': 'application/json'}})
-        if not sent['routed']:
-            raise RuntimeError('Duplicate reservation was not routed')
+        self.publish(message)
         reply = self.receive('replies')
         if reply['routing_key'] != rid or json.loads(reply['payload']) is not accepted:
             raise RuntimeError('A duplicate delivery changed the original decision')

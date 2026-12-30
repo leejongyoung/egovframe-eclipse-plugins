@@ -150,3 +150,4 @@ def verify_restored(gateway, accounts, ids, db, env):
         raise RuntimeError('Restored queued request was not approved')
     verify_pair(clients, ids, db, env)
     print('Restore: new MySQL and RabbitMQ volumes, approval retained, pending SSE true, stock 8 -> 5 -> 7 -> 10', flush=True)
+    return clients
