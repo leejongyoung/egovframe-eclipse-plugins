@@ -31,6 +31,9 @@ for kind in core web; do (
     sleep 1
   done
   base=http://127.0.0.1:${port:?Missing Tomcat port}
+  # Tomcat can accept connections before Spring publishes ApplicationReadyEvent.
+  curl -fsS --retry 5 --retry-delay 1 --max-time 10 "$base/actuator/health/readiness" -o readiness.json
+  grep -F '"status":"UP"' readiness.json
   curl -fsS --max-time 15 "$base/actuator/health" | grep -F '"status":"UP"'
   if [[ $kind == web ]]; then
     curl -fsS --max-time 15 "$base/" > list.html
