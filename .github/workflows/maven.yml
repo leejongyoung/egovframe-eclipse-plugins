@@ -29,6 +29,21 @@ jobs:
           cache: maven
           cache-dependency-path: egovframework.boot.dev.imp.ide/**/pom-boot-web.xml
       - run: bash .github/ci/test-boot-projects.sh ${{ matrix.boot }}
+      - name: Check out the isolated Batch 6 candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: leejongyoung/egovframe-runtime
+          ref: 4f4779c547249058f8342c96d5ea79a9e7a7bae7
+          path: batch-candidate
+          persist-credentials: false
+          sparse-checkout: |
+            Batch/spring7
+            Batch/org.egovframe.rte.bat.core
+            Foundation/org.egovframe.rte.fdl.cmmn
+            Persistence/org.egovframe.rte.psl.data.jpa
+            Integration/org.egovframe.rte.itl.integration
+      - name: Run generated Batch CLI jobs against the candidate
+        run: python3 .github/ci/test-boot-batch.py ${{ matrix.boot }} batch-candidate
 
   build:
     name: Build and test (JDK ${{ matrix.java }})
