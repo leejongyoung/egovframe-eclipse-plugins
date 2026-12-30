@@ -156,16 +156,34 @@ def generate(archives, root, boot):
     # Both distributions contain the same inventory consumer and repositories.
     subprocess.run(['patch', '-f', '-F', '0', '-p1', '-i', str(Path(__file__).resolve().with_name('reservation.patch'))],
                    cwd=root, check=True)
-    resources = root / 'msa-reserve-item-service/src/main/resources'
-    with (resources / 'schema.sql').open('a') as sql:
-        sql.write(portal_stack.INVENTORY_SCHEMA)
-    with (resources / 'application.yml').open('a') as yaml:
-        yaml.write('''
+    for name, schema, outgoing, incoming in (
+            ('item', portal_stack.INVENTORY_SCHEMA, 'inventoryUpdated', 'reserveRequest'),
+            ('request', portal_stack.OUTBOX_SCHEMA, 'reserveRequest', 'inventoryUpdated')):
+        resources = root / f'msa-reserve-{name}-service/src/main/resources'
+        with (resources / 'schema.sql').open('a') as sql:
+            sql.write(schema)
+        with (resources / 'application.yml').open('a') as yaml:
+            yaml.write(f'''
 spring.rabbitmq.publisher-confirm-type: correlated
 spring.rabbitmq.publisher-returns: true
-spring.cloud.stream.rabbit.bindings.inventoryUpdated-out-0.producer.useConfirmHeader: true
-spring.cloud.stream.rabbit.bindings.reserveRequest-in-0.consumer.requeueRejected: true
+spring.cloud.stream.rabbit.bindings.{outgoing}-out-0.producer.useConfirmHeader: true
+spring.cloud.stream.bindings.{incoming}-in-0.consumer.maxAttempts: 6
+spring.cloud.stream.rabbit.bindings.{incoming}-in-0.consumer.autoBindDlq: true
+spring.cloud.stream.rabbit.bindings.{incoming}-in-0.consumer.republishToDlq: false
 ''')
+    # After a server restart every idle connection may be stale. Validate before checkout
+    # and allow replacing even a full pool, including on the first detail request.
+    for name in ('item', 'request', 'check'):
+        config = root / f'msa-reserve-{name}-service/src/main/resources/application.yml'
+        with config.open('a') as yaml:
+            yaml.write('''
+spring.r2dbc.pool.initial-size: 0
+spring.r2dbc.pool.validation-query: SELECT 1
+spring.r2dbc.pool.acquire-retry: 10
+spring.r2dbc.pool.max-acquire-time: 5s
+''')
+    service = root / 'msa-reserve-request-service/src/main/java/org/egovframe/cloud/reserverequestservice/service'
+    shutil.copyfile(Path(__file__).with_name('ReservationOutbox.java'), service / 'ReservationOutbox.java')
     client = root / 'msa-reserve-check-service/src/main/java/org/egovframe/cloud/reservechecksevice/config'
     shutil.copyfile(Path(__file__).with_name('ReserveItemClientConfig.java'), client / 'ReserveItemClientConfig.java')
     # Aggregate independent wizard projects so Gradle resolves the plugins once.
@@ -373,7 +391,7 @@ def verify_menus(port):
 
 def linked_portal(root, boot, serve_port):
     with ExitStack() as stack:
-        accounts, env, db, broker = stack.enter_context(portal_stack.infrastructure())
+        accounts, env, db, broker = stack.enter_context(portal_stack.infrastructure(free_port()))
         discovery, _ = stack.enter_context(running(root, 'discovery', boot, env=env, port=free_port()))
         gateway = serve_port or free_port()
         portal_stack.configure(root, discovery, gateway)
@@ -381,32 +399,37 @@ def linked_portal(root, boot, serve_port):
         peers = {}
         processes = {}
 
-        def start(name, port=0):
+        def start(name, port=0, settings=env):
             peers[name], processes[name] = stack.enter_context(
-                running(root, name, boot, env=env, config_port=config, port=port))
+                running(root, name, boot, env=settings, config_port=config, port=port))
+
+        def stop(name):
+            processes[name].kill()
+            processes[name].wait(timeout=15)
+
+        def restart(name):
+            start(name, peers[name])
+            portal_stack.registered(discovery, env, peers)
 
         for service in SERVICES:
-            if service.endswith('-service'):
+            if service == 'reserve-request-service' and not serve_port:
+                # Leave the first committed request pending until the API process is killed.
+                start(service, settings=dict(env, RESERVATION_OUTBOX_DELAY='3600000'))
+            elif service.endswith('-service'):
                 start(service)
         portal_stack.registered(discovery, env, peers)
         start('apigateway', gateway)
         portal_stack.registered(discovery, env, peers)
         print('Portal: 9 services UP, Config, Eureka 7/7, MySQL, RabbitMQ', flush=True)
         verify_menus(gateway)
+        if not serve_port:
+            from portal_recovery import verify_before_publish, verify_recovery
+
+            user = portal_stack.Client(gateway, 'USER', accounts['USER'])
+            verify_before_publish(user, db, broker, env, stop, restart)
         clients = portal_stack.verify_roles(gateway, accounts)
         if not serve_port:
-            from portal_recovery import verify_recovery
-
-            def stop_inventory():
-                inventory = processes['reserve-item-service']
-                inventory.kill()
-                inventory.wait(timeout=15)
-
-            def restart_inventory():
-                start('reserve-item-service', peers['reserve-item-service'])
-                portal_stack.registered(discovery, env, peers)
-
-            verify_recovery(clients, db, broker, env, stop_inventory, restart_inventory)
+            verify_recovery(clients, db, broker, env, stop, restart)
         if serve_port:
             credentials = root / 'browser-accounts.json'
             credentials.touch(mode=0o600)

@@ -25,11 +25,19 @@ CREATE TABLE IF NOT EXISTS reserve_inventory_result (
     applied BOOLEAN NOT NULL
 );
 '''
+OUTBOX_SCHEMA = '''
+CREATE TABLE IF NOT EXISTS reserve_request_outbox (
+    sequence_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    reserve_id VARCHAR(36) NOT NULL UNIQUE,
+    item_id BIGINT NOT NULL,
+    quantity INT NOT NULL
+);
+'''
 
 
 @contextmanager
-def container(image, port, env, *options):
-    command = ['docker', 'run', '--rm', '-d', '-p', f'127.0.0.1::{port}', *options]
+def container(image, port, env, *options, host_port=''):
+    command = ['docker', 'run', '--rm', '-d', '-p', f'127.0.0.1:{host_port}:{port}', *options]
     for key in env:
         command.extend(['-e', key])
     cid = subprocess.check_output([*command, image], env={**os.environ, **env}, text=True).strip()
@@ -57,6 +65,7 @@ def seed_database(cid, root_password, password, accounts):
         if hashlib.sha256(data).hexdigest() != digest:
             raise ValueError(f'Unexpected {schema} SQL checksum')
         subprocess.run([*mysql, schema], input=data, env=env, timeout=90, check=True)
+    subprocess.run([*mysql, 'reservation'], input=OUTBOX_SCHEMA.encode(), env=env, timeout=30, check=True)
     # The official dump has no locations or bookable items. Never use the sample logins.
     rows = []
     for role, plain in accounts.items():
@@ -79,12 +88,12 @@ def seed_database(cid, root_password, password, accounts):
 
 
 @contextmanager
-def infrastructure():
+def infrastructure(mysql_port):
     root_password, password, broker = (secrets.token_hex(24) for _ in range(3))
     accounts = {role: 'Egov!4' + secrets.token_hex(12) for role in ROLES}
     with container('mysql:8.4', 3306, {'MYSQL_ROOT_PASSWORD': root_password, 'MYSQL_DATABASE': 'msaportal',
                                       'MYSQL_USER': 'portal', 'MYSQL_PASSWORD': password},
-                   '--tmpfs', '/var/lib/mysql') as (db, address), container(
+                   '--volume', '/var/lib/mysql', host_port=mysql_port) as (db, address), container(
             'rabbitmq:3.13-management', 5672, {'RABBITMQ_DEFAULT_USER': 'portal',
                                                 'RABBITMQ_DEFAULT_PASS': broker},
             '-p', '127.0.0.1::15672') as (mq, rabbit):
@@ -123,9 +132,10 @@ resilience4j.timelimiter.instances.board.timeout-duration=10s
         schema = 'reservation' if name in ('reserve-request', 'reserve-check') else 'msaportal'
         settings = (f'{prefix}.url={driver}:mysql://${{DB_ADDRESS}}/{schema}?serverTimezone=Asia/Seoul\n'
                     f'{prefix}.username=portal\n{prefix}.password=${{DB_PASSWORD}}\n')
+        if name in ('reserve-item', 'reserve-request'):
+            settings += f'eureka.instance.instance-id=linked-{name}\n'
         if name == 'reserve-item':
-            settings += ('eureka.instance.instance-id=linked-inventory\n'
-                         'spring.cloud.stream.bindings.reserveRequest-in-0.consumer.concurrency=2\n')
+            settings += 'spring.cloud.stream.bindings.reserveRequest-in-0.consumer.concurrency=2\n'
         (repo / f'{name}-service-linked.properties').write_text(settings)
 
 

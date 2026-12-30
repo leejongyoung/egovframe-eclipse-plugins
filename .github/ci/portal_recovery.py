@@ -2,7 +2,7 @@
 
 import base64
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 import json
 import os
 import subprocess
@@ -15,8 +15,8 @@ from portal_stack import CHECKS, ITEM
 
 
 @contextmanager
-def inventory_lock(db, password):
-    # Hold the actual row until both consumers are waiting, not for a guessed delay.
+def row_lock(db, password, rid=None):
+    # Hold the inventory or pending request until the consumer is waiting, not for a guessed delay.
     cmd = ['docker', 'exec', '-i', '-e', 'MYSQL_PWD', db, 'mysql', '-h127.0.0.1', '-uportal',
            '--unbuffered', '-N', '-B', 'msaportal']
     with subprocess.Popen(cmd, env=dict(os.environ, MYSQL_PWD=password), text=True,
@@ -35,15 +35,17 @@ def inventory_lock(db, password):
                     raise RuntimeError(f'Expected {count} concurrent inventory lock waiters')
                 time.sleep(0.1)
 
-        if query('BEGIN; SELECT inventory_qty FROM reserve_item WHERE reserve_item_id=1 FOR UPDATE') != '10':
-            raise RuntimeError('Expected 10 available units before contention')
+        if rid is None:
+            if query('BEGIN; SELECT inventory_qty FROM reserve_item WHERE reserve_item_id=1 FOR UPDATE') != '10':
+                raise RuntimeError('Expected 10 available units before contention')
+        elif query(f"BEGIN; SELECT reserve_status_id FROM reservation.reserve WHERE reserve_id='{rid}' FOR UPDATE") != 'request':
+            raise RuntimeError('Expected a pending reservation before inventory commit')
+        # Disconnecting releases the lock, including when MySQL itself was killed.
         try:
             yield wait_for_consumers
         finally:
-            print('ROLLBACK;', file=mysql.stdin, flush=True)
             mysql.stdin.close()
-            if mysql.wait(timeout=15):
-                raise RuntimeError('Failed to release inventory lock')
+            mysql.wait(timeout=15)
 
 
 class Broker:
@@ -63,11 +65,14 @@ class Broker:
         self.request(f'queues/%2F/{name}', {'durable': False, 'auto_delete': False}, 'PUT')
         self.request(f'bindings/%2F/e/{exchange}/q/{name}', {'routing_key': key, 'arguments': {}})
 
+    def take(self, name):
+        return self.request(f'queues/%2F/{name}/get', {
+            'count': 1, 'ackmode': 'ack_requeue_false', 'encoding': 'auto'})
+
     def receive(self, name):
         deadline = time.monotonic() + 20
         while time.monotonic() < deadline:
-            messages = self.request(f'queues/%2F/{name}/get', {
-                'count': 1, 'ackmode': 'ack_requeue_false', 'encoding': 'auto'})
+            messages = self.take(name)
             if messages:
                 return messages[0]
             time.sleep(0.2)
@@ -107,12 +112,12 @@ def cancel(client, rid):
         return error.code
 
 
-def verify_recovery(clients, db, mq, env, stop_inventory, restart_inventory):
+def verify_recovery(clients, db, mq, env, stop, restart):
     user, employee = clients['USER'], clients['EMPLOYEE']
     broker = Broker(mq, env['SPRING_RABBITMQ_PASSWORD'])
     broker.bind('requests', 'reserve-request.topic', '#')
     item = user.api(ITEM)
-    with inventory_lock(db, env['DB_PASSWORD']) as wait_for:
+    with row_lock(db, env['DB_PASSWORD']) as wait_for:
         ids = simultaneous(lambda client: client.reserve(item, 6), [user, employee])
         wait_for(2)
     applicants = dict(zip(ids, (user, employee)))
@@ -142,21 +147,85 @@ def verify_recovery(clients, db, mq, env, stop_inventory, restart_inventory):
     applicants[loser].api(CHECKS + loser, status=400)
     print('Redelivery: approval and rejection preserved, cancellation retained, stock 10', flush=True)
 
-    with inventory_lock(db, env['DB_PASSWORD']) as wait_for:
+    with row_lock(db, env['DB_PASSWORD']) as wait_for:
         rid = user.reserve(item, 3)
         wait_for(1)
-        stop_inventory()
+        stop('reserve-item-service')
     # Restart the Rabbit application with the same durable queues, without publishing a new request.
     for command in ('stop_app', 'start_app'):
         subprocess.run(['docker', 'exec', mq, 'rabbitmqctl', '-q', command], timeout=90, check=True)
-    restart_inventory()
+    restart('reserve-item-service')
+    verify_approval(user, rid, 3, db, env)
+    print('Recovery: consumer killed during lock wait, RabbitMQ restarted, SSE true, stock 10 -> 7 -> 10', flush=True)
+
+    for after_commit in (False, True):
+        verify_mysql_crash(user, db, env, after_commit)
+
+
+def query_db(db, env, statement):
+    return subprocess.check_output(
+        ['docker', 'exec', '-e', 'MYSQL_PWD', db, 'mysql', '-h127.0.0.1', '-uportal', '-NB', '-e', statement],
+        env=dict(os.environ, MYSQL_PWD=env['DB_PASSWORD']), text=True, timeout=15).strip()
+
+
+def verify_approval(user, rid, quantity, db, env):
     if not user.result(rid):
         raise RuntimeError('Interrupted reservation failed after restart')
     detail = user.api(CHECKS + rid)
-    if (detail['reserveStatusId'] != 'approve' or detail['reserveQty'] != 3
-            or detail['userId'] != user.user_id or user.api(ITEM)['inventoryQty'] != 7):
+    if (detail['reserveId'] != rid or detail['reserveStatusId'] != 'approve' or detail['reserveQty'] != quantity
+            or detail['userId'] != user.user_id or user.api(ITEM)['inventoryQty'] != 10 - quantity):
         raise RuntimeError('Interrupted reservation was lost or applied twice')
+    if query_db(db, env, f"SELECT applied FROM msaportal.reserve_inventory_result WHERE reserve_id='{rid}'") != '1':
+        raise RuntimeError('Missing committed inventory decision')
+    if query_db(db, env, 'SELECT COUNT(*) FROM reservation.reserve_request_outbox') != '0':
+        raise RuntimeError('Confirmed request remained in the outbox')
     user.cancel(rid)
     if user.api(CHECKS + rid)['reserveStatusId'] != 'cancel' or user.api(ITEM)['inventoryQty'] != 10:
         raise RuntimeError('Recovered reservation did not restore stock')
-    print('Recovery: consumer killed during lock wait, RabbitMQ restarted, SSE true, stock 10 -> 7 -> 10', flush=True)
+
+
+def verify_before_publish(user, db, mq, env, stop, restart):
+    broker = Broker(mq, env['SPRING_RABBITMQ_PASSWORD'])
+    broker.bind('first-publish', 'reserve-request.topic', '#')
+    rid = user.reserve(user.api(ITEM), 2)
+    stop('reserve-request-service')
+    state = query_db(db, env, f"""SELECT r.reserve_status_id, o.quantity, i.inventory_qty
+        FROM reservation.reserve r JOIN reservation.reserve_request_outbox o USING (reserve_id)
+        JOIN msaportal.reserve_item i ON i.reserve_item_id=o.item_id WHERE r.reserve_id='{rid}'""")
+    if state != 'request\t2\t10' or broker.take('first-publish'):
+        raise RuntimeError('Expected a committed request without an initial publication')
+    restart('reserve-request-service')
+    verify_approval(user, rid, 2, db, env)
+    if json.loads(broker.receive('first-publish')['payload'])['reserveId'] != rid or broker.take('first-publish'):
+        raise RuntimeError('Wrong or repeated first publication')
+    print('Outbox: API killed after 201 before publish, same ID recovered, SSE true, stock 10 -> 8 -> 10', flush=True)
+
+
+def verify_mysql_crash(user, db, env, after_commit):
+    item = user.api(ITEM)
+    with ExitStack() as locks:
+        with row_lock(db, env['DB_PASSWORD']) as wait_for:
+            rid = user.reserve(item, 4)
+            wait_for(1)
+            if after_commit:
+                wait_status = locks.enter_context(row_lock(db, env['DB_PASSWORD'], rid))
+            else:
+                crash_mysql(db, env)
+        if after_commit:
+            deadline = time.monotonic() + 12
+            while user.api(ITEM)['inventoryQty'] != 6:
+                if time.monotonic() >= deadline:
+                    raise RuntimeError('Inventory did not commit before the status update')
+                time.sleep(0.1)
+            wait_status(1)
+            crash_mysql(db, env)
+    verify_approval(user, rid, 4, db, env)
+    phase = 'after' if after_commit else 'before'
+    print(f'MySQL: crash {phase} inventory commit, SSE true, stock 10 -> 6 -> 10', flush=True)
+
+
+def crash_mysql(db, env):
+    # Kill only the disposable MySQL instance. Docker retains its anonymous volume and fixed port.
+    subprocess.run(['docker', 'restart', '--timeout', '0', db], timeout=60, check=True, stdout=subprocess.DEVNULL)
+    subprocess.run(['docker', 'exec', '-e', 'MYSQL_PWD', db, 'mysqladmin', '--wait=20', '-h127.0.0.1',
+                    '-uportal', 'ping'], env=dict(os.environ, MYSQL_PWD=env['DB_PASSWORD']), timeout=90, check=True)

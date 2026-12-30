@@ -260,7 +260,31 @@ diff -r src/msa-reserve-request-service/src/main/java/org/egovframe/cloud/reserv
 diff -r src/msa-reserve-request-service/src/main/java/org/egovframe/cloud/reserverequestservice/service/ReserveService.java patched/msa-reserve-request-service/src/main/java/org/egovframe/cloud/reserverequestservice/service/ReserveService.java
 --- src/msa-reserve-request-service/src/main/java/org/egovframe/cloud/reserverequestservice/service/ReserveService.java	2026-12-31 05:16:19.265570562 +0900
 +++ patched/msa-reserve-request-service/src/main/java/org/egovframe/cloud/reserverequestservice/service/ReserveService.java	2026-12-31 05:20:48.609425580 +0900
-@@ -172,10 +172,7 @@
+@@ -59,6 +59,7 @@
+     private final ReserveValidator reserveValidator;
+     private final StreamBridge streamBridge;
+     private final AmqpAdmin amqpAdmin;
++    private final ReservationOutbox outbox;
+ 
+ 
+     /**
+@@ -109,13 +110,10 @@
+                                             .noargs();
+                                     amqpAdmin.declareBinding(binding);
+ 
+-                                    log.info("Biding successfully created");
+-
+-                                    streamBridge.send("reserveRequest-out-0", reserveResponseDto);
+-
+                                     return reserveResponseDto;
+                                 }).subscribeOn(Schedulers.boundedElastic())
+-                        );
++                        )
++                .flatMap(outbox::enqueue);
+     }
+ 
+     /**
+@@ -172,10 +170,7 @@
       */
      public Mono<Void> updateStatus(String reserveId, ReserveStatus reserveStatus) {
          log.info("update : {} , {}", reserveId, reserveStatus);
@@ -272,7 +296,7 @@ diff -r src/msa-reserve-request-service/src/main/java/org/egovframe/cloud/reserv
      }
  
      /**
-@@ -186,9 +183,7 @@
+@@ -186,9 +181,7 @@
       */
      public Mono<Void> delete(String reserveId) {
          log.info("delete {}", reserveId);
