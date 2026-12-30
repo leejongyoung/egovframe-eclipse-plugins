@@ -70,7 +70,9 @@ jobs:
           cache-disabled: true
       - name: Verify MSA portal services
         if: matrix.family == 'portal'
-        run: python3 .github/ci/boot_msa.py ${{ matrix.boot }} egovframework.boot.dev.imp.ide/examples --portal-menu
+        run: |
+          command -v htpasswd || (sudo apt-get update && sudo apt-get install -y apache2-utils)
+          python3 .github/ci/boot_msa.py ${{ matrix.boot }} egovframework.boot.dev.imp.ide/examples --portal-menu
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         if: matrix.family == 'war'
         with:

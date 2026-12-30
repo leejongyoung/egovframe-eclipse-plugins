@@ -3,12 +3,10 @@
 
 import argparse
 from contextlib import ExitStack, contextmanager
-import hashlib
 import json
-import os
 from pathlib import Path
 import re
-import secrets
+import shutil
 import socket
 import subprocess
 import tempfile
@@ -17,6 +15,8 @@ import time
 from urllib.error import HTTPError
 from urllib.request import urlopen
 from zipfile import ZipFile
+
+import portal_stack
 
 
 CLOUD = {'4.1.4': '2025.1.6', '4.2.1': '2026.0.1'}
@@ -103,6 +103,15 @@ def java_source(text):
         'e.getStatus().value()': 'e.getStatusCode().value()',
         'status(e.getStatus())': 'status(e.getStatusCode())',
         'getHeaders().containsKey(': 'getHeaders().containsHeader(',
+        # Do not pace the merged reply stream at the same rate as its keepalive.
+        '.mergeWith(f)\n            .delayElements(Duration.ofSeconds(5));': '.mergeWith(f);',
+        # The synchronous Rabbit listener must finish the DB change before it
+        # acknowledges the message and publishes the result to the SSE client.
+        'reserveService.updateStatus(message.getPayload().getReserveId(), ReserveStatus.APPROVE).subscribe();':
+            'reserveService.updateStatus(message.getPayload().getReserveId(), ReserveStatus.APPROVE)'
+            '.block(java.time.Duration.ofSeconds(10));',
+        'reserveService.delete(message.getPayload().getReserveId()).subscribe();':
+            'reserveService.delete(message.getPayload().getReserveId()).block(java.time.Duration.ofSeconds(10));',
         'new DaoAuthenticationProvider();\n        authProvider.setUserDetailsService(userService);':
             'new DaoAuthenticationProvider(userService);',
         'security.web.util.matcher.AntPathRequestMatcher': 'security.web.servlet.util.matcher.PathPatternRequestMatcher',
@@ -144,6 +153,8 @@ def generate(archives, root, boot):
             after = java_source(before)
             if before != after:
                 path.write_text(after)
+    client = root / 'msa-reserve-check-service/src/main/java/org/egovframe/cloud/reservechecksevice/config'
+    shutil.copyfile(Path(__file__).with_name('ReserveItemClientConfig.java'), client / 'ReserveItemClientConfig.java')
     # Aggregate independent wizard projects so Gradle resolves the plugins once.
     (root / 'settings.gradle').write_text(''.join(f"include 'msa-{s}'\n" for s in SERVICES))
 
@@ -171,18 +182,33 @@ def check_archive(jar, boot):
         z.getinfo(f'BOOT-INF/lib/spring-core-{versions.pop()}.jar')
 
 
-def launch_args(root, service, *, mysql=False, port=0):
-    # Keep the templates' application contexts and use their local test configuration.
-    # No Config client, registration, broker, tracing or SMTP server is needed.
+def launch_args(root, service, *, linked=False, config_port=None, port=0):
     options = [
         '--server.address=127.0.0.1', f'--server.port={port}',
-        '--spring.cloud.config.enabled=false', '--spring.cloud.bus.enabled=false',
-        '--spring.cloud.stream.function.autodetect=false',
-        '--management.tracing.enabled=false', '--management.health.rabbit.enabled=false',
-        '--management.health.mail.enabled=false', '--management.endpoint.health.probes.enabled=true',
-        '--management.endpoint.health.show-components=always',
-        '--eureka.client.register-with-eureka=false', '--eureka.client.fetch-registry=false',
+        '--management.tracing.enabled=false', '--management.health.mail.enabled=false',
+        '--management.endpoint.health.probes.enabled=true', '--management.endpoint.health.show-components=always',
     ]
+    if service == 'user-service':
+        options.extend(['--spring.sql.init.mode=never',
+                        '--spring.security.oauth2.client.registration.kakao.client-authentication-method=client_secret_post'])
+    if linked:
+        if config_port:
+            options.extend([f'--spring.cloud.config.uri=http://127.0.0.1:{config_port}',
+                            '--spring.cloud.config.profile=linked', '--spring.cloud.config.fail-fast=true',
+                            '--spring.jpa.show-sql=false', '--spring.jpa.hibernate.ddl-auto=none'])
+        else:
+            options.append('--spring.cloud.config.enabled=false')
+        if service == 'discovery':
+            options.extend(['--eureka.server.use-read-only-response-cache=false',
+                            '--eureka.server.wait-time-in-ms-when-sync-empty=0',
+                            '--eureka.client.service-url.defaultZone=http://fixture:${SPRING_SECURITY_USER_PASSWORD}'
+                            f'@127.0.0.1:{port}/eureka/'])
+        return options
+    options.extend([
+        '--spring.cloud.config.enabled=false', '--spring.cloud.bus.enabled=false',
+        '--spring.cloud.stream.function.autodetect=false', '--management.health.rabbit.enabled=false',
+        '--eureka.client.register-with-eureka=false', '--eureka.client.fetch-registry=false',
+    ])
     if service != 'discovery':
         options.append('--eureka.client.enabled=false')
     if service not in ('config', 'discovery'):
@@ -203,17 +229,10 @@ def launch_args(root, service, *, mysql=False, port=0):
         options.extend(['--spring.r2dbc.url=r2dbc:h2:mem:///testdb?MODE=MySQL&DB_CLOSE_DELAY=-1',
                         '--spring.sql.init.mode=always',
                         f'--spring.sql.init.schema-locations={schema.as_uri()}'])
-    elif mysql:
-        # The official dump owns the schema shared by the three services.
-        options.extend(['--spring.jpa.hibernate.ddl-auto=none', '--spring.jpa.show-sql=false'])
     elif service.endswith('-service'):
         options.extend(['--spring.jpa.hibernate.ddl-auto=create-drop',
                         '--spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.H2Dialect',
                         '--spring.jpa.show-sql=false'])
-    if service == 'user-service':
-        # Hibernate creates the schema. The release ZIP omits src/test's h2/data.sql.
-        options.extend(['--spring.sql.init.mode=never',
-                        '--spring.security.oauth2.client.registration.kakao.client-authentication-method=client_secret_post'])
     return options
 
 
@@ -261,26 +280,17 @@ def check_http(service, port):
 
 
 @contextmanager
-def running(root, service, boot, *, database=None, peers=None, gateway_port=0):
+def running(root, service, boot, *, env=None, config_port=None, port=0):
     project = root / f'msa-{service}'
     jar = project / 'build/libs' / f'{project.name}.jar'
     check_archive(jar, boot)
-    cmd = ['java', '-XX:TieredStopAtLevel=1', f'-Duser.home={root}', '-jar', str(jar),
-           *launch_args(root, service, mysql=database is not None, port=gateway_port)]
-    if peers is not None:
-        for name, port in peers.items():
-            key = name.upper() if service == 'apigateway' else name
-            cmd.append(f'--spring.cloud.discovery.client.simple.instances[{key}][0].uri=http://127.0.0.1:{port}')
-        if service == 'portal-service':
-            # Match the template's 10s slow-call threshold. A cold Feign call can exceed
-            # the default 1s time limit and silently produce /board/null/... links.
-            cmd.append('--resilience4j.timelimiter.instances.board.timeout-duration=10s')
-        if gateway_port:
-            cmd.append(f'--apigateway.host=http://127.0.0.1:{gateway_port}')
+    cmd = ['java', '-XX:TieredStopAtLevel=1', '-XX:ActiveProcessorCount=2', '-Xmx384m',
+           f'-Duser.home={root}', '-jar', str(jar),
+           *launch_args(root, service, linked=env is not None, config_port=config_port, port=port)]
     # Log to disk: services keep writing after startup while their peers run.
     log = project / 'startup.log'
     with log.open('wb') as output, subprocess.Popen(
-            cmd, cwd=project, env=database, stdout=output, stderr=subprocess.STDOUT) as app:
+            cmd, cwd=project, env=env, stdout=output, stderr=subprocess.STDOUT) as app:
         try:
             deadline = time.monotonic() + 120
             port = None
@@ -305,9 +315,10 @@ def running(root, service, boot, *, database=None, peers=None, gateway_port=0):
             check_http(service, port)
             yield port
         except Exception:
-            for line in log.read_text(errors='replace')[-12000:].splitlines():
-                if not re.search(r'password|secret|token', line, re.I):
-                    print(line, flush=True)
+            if env is None:
+                for line in log.read_text(errors='replace')[-12000:].splitlines():
+                    if not re.search(r'password|secret|token', line, re.I):
+                        print(line, flush=True)
             raise
         finally:
             app.terminate()
@@ -318,37 +329,10 @@ def running(root, service, boot, *, database=None, peers=None, gateway_port=0):
                 app.wait()
 
 
-@contextmanager
-def portal_database():
-    # Both the v4.3.0 tag and the 5.x template use this standalone portal dump.
-    url = ('https://raw.githubusercontent.com/eGovFramework/egovframe-msa-edu/'
-           'e7549c2fb267a354fd86977973d1b19b55db7efb/docker-compose/mysql/msaportal.sql')
-    with urlopen(url, timeout=30) as response:
-        sql = response.read()
-    if hashlib.sha256(sql).hexdigest() != '29bb5aa602e10970b9042e359dcd16b2b88b941dd4519d61e6f7af10b4ef8892':
-        raise ValueError('Unexpected MSA portal SQL checksum')
-    # Never import the dump into a developer's existing schema.
-    password = secrets.token_hex(24)
-    container = subprocess.check_output([
-        'docker', 'run', '--rm', '-d', '--tmpfs', '/var/lib/mysql', '-p', '127.0.0.1::3306',
-        '-e', 'MYSQL_RANDOM_ROOT_PASSWORD=yes', '-e', 'MYSQL_DATABASE=msaportal',
-        '-e', 'MYSQL_USER=portal', '-e', 'MYSQL_PASSWORD', 'mysql:8.4',
-    ], env=dict(os.environ, MYSQL_PASSWORD=password), text=True).strip()
-    try:
-        # The entrypoint provisions the application user on a socket-only server.
-        # Wait for the final TCP listener before handing the client its SQL input.
-        client = ['docker', 'exec', '-i', '-e', 'MYSQL_PWD', container]
-        env = dict(os.environ, MYSQL_PWD=password)
-        subprocess.run([*client, 'mysqladmin', '--wait=30', '-h127.0.0.1', '-uportal', 'ping'],
-                       env=env, timeout=150, check=True)
-        subprocess.run([*client, 'mysql', '-h127.0.0.1', '-uportal', '--default-character-set=utf8mb4', 'msaportal'],
-                       input=sql, env=env, timeout=90, check=True)
-        address = subprocess.check_output(['docker', 'port', container, '3306'], text=True).strip()
-        yield dict(os.environ, SPRING_DATASOURCE_URL=f'jdbc:mysql://{address}/msaportal',
-                   SPRING_DATASOURCE_USERNAME='portal', SPRING_DATASOURCE_PASSWORD=password,
-                   SPRING_DATASOURCE_DRIVER_CLASS_NAME='com.mysql.cj.jdbc.Driver')
-    finally:
-        subprocess.run(['docker', 'rm', '-f', container], check=True, stdout=subprocess.DEVNULL)
+def free_port():
+    with socket.socket() as listener:
+        listener.bind(('127.0.0.1', 0))
+        return listener.getsockname()[1]
 
 
 def verify_menus(port):
@@ -376,20 +360,27 @@ def verify_menus(port):
 
 def linked_portal(root, boot, serve_port):
     with ExitStack() as stack:
-        db = stack.enter_context(portal_database())
+        accounts, env = stack.enter_context(portal_stack.infrastructure())
+        discovery = stack.enter_context(running(root, 'discovery', boot, env=env, port=free_port()))
+        gateway = serve_port or free_port()
+        portal_stack.configure(root, discovery, gateway)
+        config = stack.enter_context(running(root, 'config', boot, env=env))
         peers = {}
-        for service in ('user-service', 'board-service', 'portal-service'):
-            peers[service] = stack.enter_context(running(root, service, boot, database=db, peers=peers))
-        # The authorization callback needs the gateway's own URL before Spring starts.
-        port = serve_port
-        if not port:
-            with socket.socket() as listener:
-                listener.bind(('127.0.0.1', 0))
-                port = listener.getsockname()[1]
-        gateway = stack.enter_context(running(root, 'apigateway', boot, peers=peers, gateway_port=port))
+        for service in SERVICES:
+            if service.endswith('-service'):
+                peers[service] = stack.enter_context(running(root, service, boot, env=env, config_port=config))
+        portal_stack.registered(discovery, env, peers)
+        peers['apigateway'] = stack.enter_context(running(root, 'apigateway', boot, env=env,
+                                                          config_port=config, port=gateway))
+        portal_stack.registered(discovery, env, peers)
+        print('Portal: 9 services UP, Config, Eureka 7/7, MySQL, RabbitMQ', flush=True)
         verify_menus(gateway)
+        portal_stack.verify_roles(gateway, accounts)
         if serve_port:
-            input(f'Gateway http://127.0.0.1:{gateway} — press Enter to stop the portal and remove MySQL. ')
+            credentials = root / 'browser-accounts.json'
+            credentials.touch(mode=0o600)
+            credentials.write_text(json.dumps({role.lower() + '@example.test': pw for role, pw in accounts.items()}))
+            input(f'Gateway http://127.0.0.1:{gateway} — temporary logins: {credentials} — press Enter to stop. ')
 
 
 def main():
@@ -397,7 +388,7 @@ def main():
     parser.add_argument('boot', choices=CLOUD)
     parser.add_argument('archives', type=Path)
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument('--portal-menu', action='store_true', help='Also check anonymous menus using isolated MySQL')
+    mode.add_argument('--portal-menu', action='store_true', help='Also check roles and reservations on the linked stack')
     mode.add_argument('--serve-portal', type=int, metavar='PORT', help='Run the linked portal for browser checks')
     args = parser.parse_args()
     if args.serve_portal is not None and not 1 <= args.serve_portal <= 65535:
@@ -405,9 +396,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         generate(args.archives, root, args.boot)
-        tasks = ['build'] if args.serve_portal is None else [
-            f':msa-{service}:build' for service in ('apigateway', 'user-service', 'board-service', 'portal-service')]
-        subprocess.run(['gradle', '--no-daemon', '--max-workers=2', *tasks], cwd=root, check=True)
+        subprocess.run(['gradle', '--no-daemon', '--max-workers=2', 'build'], cwd=root, check=True)
         if args.serve_portal is None:
             for service in SERVICES:
                 with running(root, service, args.boot) as port:
