@@ -1,4 +1,4 @@
-"""Run the generated command line jobs against a pinned, unpublished Batch 6 candidate."""
+"""Build the pinned bat-core module and run the generated Batch 6 command-line jobs."""
 import csv
 from decimal import Decimal
 from pathlib import Path
@@ -10,6 +10,7 @@ from zipfile import ZipFile
 
 BEANS = '{http://www.springframework.org/schema/beans}'
 MAVEN = '{http://maven.apache.org/POM/4.0.0}'
+RUNTIME = '5.1.0-spring7-SNAPSHOT'
 
 
 def update_context(path):
@@ -62,18 +63,7 @@ def generate(kind, boot, project):
     root.find(MAVEN + 'repositories').insert(0, central)
     deps = root.find(MAVEN + 'dependencies')
     bat = deps.find(f"{MAVEN}dependency[{MAVEN}artifactId='egovframe-rte-bat-core']")
-    bat.find(MAVEN + 'artifactId').text = 'batch-data-integration-candidate'
-    ET.SubElement(bat, MAVEN + 'version').text = '1.0-SNAPSHOT'
-    # The candidate does not transitively supply the EgovMap type alias.
-    data = ET.SubElement(deps, MAVEN + 'dependency')
-    ET.SubElement(data, MAVEN + 'groupId').text = 'org.egovframe.rte'
-    ET.SubElement(data, MAVEN + 'artifactId').text = 'egovframe-rte-psl-dataaccess'
-    ET.SubElement(data, MAVEN + 'version').text = '5.1.0'
-    exclusions = bat.find(MAVEN + 'exclusions')
-    exclusions.clear()
-    exclusion = ET.SubElement(exclusions, MAVEN + 'exclusion')
-    ET.SubElement(exclusion, MAVEN + 'groupId').text = 'org.springframework.boot'
-    ET.SubElement(exclusion, MAVEN + 'artifactId').text = 'spring-boot-starter-logging'
+    ET.SubElement(bat, MAVEN + 'version').text = RUNTIME
     ET.register_namespace('', MAVEN[1:-1])
     tree.write(pom, encoding='utf-8', xml_declaration=True)
     src = project / 'src/main'
@@ -93,6 +83,7 @@ def verify(project, kind, boot, maven):
     jar = project / f'target/{kind}-1.0.0.jar'
     with ZipFile(jar) as artifact:
         artifact.getinfo(f'BOOT-INF/lib/spring-boot-{boot}.jar')
+        artifact.getinfo(f'BOOT-INF/lib/egovframe-rte-bat-core-{RUNTIME}.jar')
     jobs = ['jdbcToJdbcJob', 'mybatisToDelimitedJob'] if kind == 'db' else ['delimitedToDelimitedJob']
     for job in jobs:
         run(['java', '-jar', jar, '/egovframework/batch/context-commandline.xml', job],
@@ -108,13 +99,22 @@ def verify(project, kind, boot, maven):
 
 if __name__ == '__main__':
     boot, runtime = sys.argv[1:]
-    candidate = Path(runtime).resolve() / 'Batch/spring7'
+    batch = Path(runtime).resolve() / 'Batch'
     with TemporaryDirectory() as temp:
         workspace = Path(temp)
-        # Isolate the unpublished snapshot by Boot version. The runtime's own
-        # PostgreSQL tests run in its repository, not in the generated HSQL jobs.
-        maven = ['mvn', '-B', '-ntp', f'-Dmaven.repo.local={workspace}/repo', f'-Dboot.version={boot}']
-        run([*maven, '-DskipTests', 'clean', 'install'], cwd=candidate, check=True)
+        # The standalone module uses the published 5.1.0 common and data access libraries.
+        settings = workspace / 'settings.xml'
+        settings.write_text('''<settings>
+          <profiles><profile><id>runtime</id><repositories>
+            <repository><id>central</id><url>https://repo.maven.apache.org/maven2/</url></repository>
+            <repository><id>egovframe</id><url>https://maven.egovframe.go.kr/maven/</url></repository>
+          </repositories></profile></profiles>
+          <activeProfiles><activeProfile>runtime</activeProfile></activeProfiles>
+        </settings>''', encoding='utf-8')
+        maven = ['mvn', '-B', '-ntp', '-s', settings, f'-Dmaven.repo.local={workspace}/repo',
+                 f'-Dboot.version={boot}']
+        run([*maven, '-N', 'install'], cwd=batch, check=True)
+        run([*maven, 'clean', 'install'], cwd=batch / 'org.egovframe.rte.bat.core', check=True)
         for kind in ('db', 'file'):
             generate(kind, boot, workspace / kind)
             verify(workspace / kind, kind, boot, maven)
