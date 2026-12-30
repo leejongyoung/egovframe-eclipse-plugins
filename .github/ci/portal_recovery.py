@@ -11,11 +11,11 @@ import time
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from portal_stack import CHECKS, ITEM
+from portal_stack import CHECKS, ITEM, wait_mysql
 
 
 @contextmanager
-def row_lock(db, password, rid=None):
+def row_lock(db, password, rid=None, *, stock=10):
     # Hold the inventory or pending request until the consumer is waiting, not for a guessed delay.
     cmd = ['docker', 'exec', '-i', '-e', 'MYSQL_PWD', db, 'mysql', '-h127.0.0.1', '-uportal',
            '--unbuffered', '-N', '-B', 'msaportal']
@@ -36,8 +36,8 @@ def row_lock(db, password, rid=None):
                 time.sleep(0.1)
 
         if rid is None:
-            if query('BEGIN; SELECT inventory_qty FROM reserve_item WHERE reserve_item_id=1 FOR UPDATE') != '10':
-                raise RuntimeError('Expected 10 available units before contention')
+            if query('BEGIN; SELECT inventory_qty FROM reserve_item WHERE reserve_item_id=1 FOR UPDATE') != str(stock):
+                raise RuntimeError(f'Expected {stock} available units before contention')
         elif query(f"BEGIN; SELECT reserve_status_id FROM reservation.reserve WHERE reserve_id='{rid}' FOR UPDATE") != 'request':
             raise RuntimeError('Expected a pending reservation before inventory commit')
         # Disconnecting releases the lock, including when MySQL itself was killed.
@@ -179,8 +179,12 @@ def verify_approval(user, rid, quantity, db, env):
         raise RuntimeError('Missing committed inventory decision')
     if query_db(db, env, 'SELECT COUNT(*) FROM reservation.reserve_request_outbox') != '0':
         raise RuntimeError('Confirmed request remained in the outbox')
+    cancel_and_verify(user, rid, 10)
+
+
+def cancel_and_verify(user, rid, stock):
     user.cancel(rid)
-    if user.api(CHECKS + rid)['reserveStatusId'] != 'cancel' or user.api(ITEM)['inventoryQty'] != 10:
+    if user.api(CHECKS + rid)['reserveStatusId'] != 'cancel' or user.api(ITEM)['inventoryQty'] != stock:
         raise RuntimeError('Recovered reservation did not restore stock')
 
 
@@ -225,7 +229,6 @@ def verify_mysql_crash(user, db, env, after_commit):
 
 
 def crash_mysql(db, env):
-    # Kill only the disposable MySQL instance. Docker retains its anonymous volume and fixed port.
+    # Kill only the disposable MySQL instance. Docker retains its test volume and fixed port.
     subprocess.run(['docker', 'restart', '--timeout', '0', db], timeout=60, check=True, stdout=subprocess.DEVNULL)
-    subprocess.run(['docker', 'exec', '-e', 'MYSQL_PWD', db, 'mysqladmin', '--wait=20', '-h127.0.0.1',
-                    '-uportal', 'ping'], env=dict(os.environ, MYSQL_PWD=env['DB_PASSWORD']), timeout=90, check=True)
+    wait_mysql(db, env['DB_PASSWORD'])

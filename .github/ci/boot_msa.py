@@ -389,9 +389,9 @@ def verify_menus(port):
         print('Anonymous board management: HTTP 401', flush=True)
 
 
-def linked_portal(root, boot, serve_port):
+@contextmanager
+def services(root, boot, serve_port, env, *, pause_dispatch):
     with ExitStack() as stack:
-        accounts, env, db, broker = stack.enter_context(portal_stack.infrastructure(free_port()))
         discovery, _ = stack.enter_context(running(root, 'discovery', boot, env=env, port=free_port()))
         gateway = serve_port or free_port()
         portal_stack.configure(root, discovery, gateway)
@@ -412,7 +412,7 @@ def linked_portal(root, boot, serve_port):
             portal_stack.registered(discovery, env, peers)
 
         for service in SERVICES:
-            if service == 'reserve-request-service' and not serve_port:
+            if service == 'reserve-request-service' and pause_dispatch:
                 # Leave the first committed request pending until the API process is killed.
                 start(service, settings=dict(env, RESERVATION_OUTBOX_DELAY='3600000'))
             elif service.endswith('-service'):
@@ -421,20 +421,45 @@ def linked_portal(root, boot, serve_port):
         start('apigateway', gateway)
         portal_stack.registered(discovery, env, peers)
         print('Portal: 9 services UP, Config, Eureka 7/7, MySQL, RabbitMQ', flush=True)
-        verify_menus(gateway)
-        if not serve_port:
-            from portal_recovery import verify_before_publish, verify_recovery
+        yield gateway, stop, restart
 
-            user = portal_stack.Client(gateway, 'USER', accounts['USER'])
-            verify_before_publish(user, db, broker, env, stop, restart)
-        clients = portal_stack.verify_roles(gateway, accounts)
-        if not serve_port:
-            verify_recovery(clients, db, broker, env, stop, restart)
-        if serve_port:
-            credentials = root / 'browser-accounts.json'
-            credentials.touch(mode=0o600)
-            credentials.write_text(json.dumps({role.lower() + '@example.test': pw for role, pw in accounts.items()}))
-            input(f'Gateway http://127.0.0.1:{gateway} — temporary logins: {credentials} — press Enter to stop. ')
+
+def linked_portal(root, boot, serve_port):
+    credentials = portal_stack.fixture()
+    accounts = credentials[0]
+    with ExitStack() as backups:
+        with portal_stack.volume() as mysql, portal_stack.volume() as rabbit:
+            volumes = (mysql, rabbit)
+            with portal_stack.infrastructure(free_port(), credentials, volumes, seed=True) as (env, db, mq):
+                with services(root, boot, serve_port, env, pause_dispatch=not serve_port) as (gateway, stop, restart):
+                    verify_menus(gateway)
+                    if serve_port:
+                        portal_stack.verify_roles(gateway, accounts)
+                        logins = root / 'browser-accounts.json'
+                        logins.touch(mode=0o600)
+                        logins.write_text(json.dumps({role.lower() + '@example.test': pw for role, pw in accounts.items()}))
+                        input(f'Gateway http://127.0.0.1:{gateway} — temporary logins: {logins} — press Enter to stop. ')
+                        return
+
+                    import portal_disaster
+                    from portal_recovery import verify_before_publish, verify_recovery
+
+                    user = portal_stack.Client(gateway, 'USER', accounts['USER'])
+                    verify_before_publish(user, db, mq, env, stop, restart)
+                    clients = portal_stack.verify_roles(gateway, accounts)
+                    verify_recovery(clients, db, mq, env, stop, restart)
+                    portal_disaster.verify_dead_letters(root, clients, db, mq, env)
+                    bookings = portal_disaster.prepare_backup(clients, db, mq, env, stop)
+                snapshots = portal_disaster.backup(backups, volumes, db, mq)
+
+        # Both source volumes have been removed. Do not seed the replacement stores.
+        with portal_stack.volume() as mysql, portal_stack.volume() as rabbit:
+            restored = (mysql, rabbit)
+            portal_disaster.restore(snapshots, restored)
+            with portal_stack.infrastructure(free_port(), credentials, restored, seed=False) as (env, db, mq):
+                portal_disaster.verify_snapshot(bookings, db, mq, env)
+                with services(root, boot, None, env, pause_dispatch=False) as (gateway, _, _):
+                    portal_disaster.verify_restored(gateway, accounts, bookings, db, env)
 
 
 def main():

@@ -37,7 +37,7 @@ CREATE TABLE IF NOT EXISTS reserve_request_outbox (
 
 @contextmanager
 def container(image, port, env, *options, host_port=''):
-    command = ['docker', 'run', '--rm', '-d', '-p', f'127.0.0.1:{host_port}:{port}', *options]
+    command = ['docker', 'run', '-d', '-p', f'127.0.0.1:{host_port}:{port}', *options]
     for key in env:
         command.extend(['-e', key])
     cid = subprocess.check_output([*command, image], env={**os.environ, **env}, text=True).strip()
@@ -45,14 +45,27 @@ def container(image, port, env, *options, host_port=''):
         address = subprocess.check_output(['docker', 'port', cid, str(port)], text=True).strip()
         yield cid, address
     finally:
-        subprocess.run(['docker', 'rm', '-f', cid], check=True, stdout=subprocess.DEVNULL)
+        subprocess.run(['docker', 'rm', '-fv', cid], check=True, stdout=subprocess.DEVNULL)
+
+
+@contextmanager
+def volume():
+    # No host paths or existing volumes: only remove the randomly allocated test volume.
+    name = subprocess.check_output(['docker', 'volume', 'create'], text=True).strip()
+    try:
+        yield name
+    finally:
+        subprocess.run(['docker', 'volume', 'rm', name], check=True, stdout=subprocess.DEVNULL)
+
+
+def wait_mysql(cid, password):
+    subprocess.run(['docker', 'exec', '-e', 'MYSQL_PWD', cid, 'mysqladmin', '--wait=30', '-h127.0.0.1',
+                    '-uportal', 'ping'], env=dict(os.environ, MYSQL_PWD=password), timeout=150, check=True)
 
 
 def seed_database(cid, root_password, password, accounts):
     client = ['docker', 'exec', '-i', '-e', 'MYSQL_PWD', cid]
     env = dict(os.environ, MYSQL_PWD=password)
-    subprocess.run([*client, 'mysqladmin', '--wait=30', '-h127.0.0.1', '-uportal', 'ping'],
-                   env=env, timeout=150, check=True)
     subprocess.run([*client, 'mysql', '-uroot'], env=dict(os.environ, MYSQL_PWD=root_password),
                    input=b"CREATE DATABASE reservation CHARACTER SET utf8mb4; GRANT ALL ON reservation.* TO 'portal'@'%';",
                    timeout=30, check=True)
@@ -87,19 +100,29 @@ def seed_database(cid, root_password, password, accounts):
                    stderr=subprocess.PIPE)
 
 
+def fixture():
+    return {role: 'Egov!4' + secrets.token_hex(12) for role in ROLES}, secrets.token_hex(24), secrets.token_hex(24)
+
+
 @contextmanager
-def infrastructure(mysql_port):
-    root_password, password, broker = (secrets.token_hex(24) for _ in range(3))
-    accounts = {role: 'Egov!4' + secrets.token_hex(12) for role in ROLES}
+def infrastructure(mysql_port, credentials, volumes, *, seed):
+    accounts, password, broker = credentials
+    root_password = secrets.token_hex(24)
     with container('mysql:8.4', 3306, {'MYSQL_ROOT_PASSWORD': root_password, 'MYSQL_DATABASE': 'msaportal',
                                       'MYSQL_USER': 'portal', 'MYSQL_PASSWORD': password},
-                   '--volume', '/var/lib/mysql', host_port=mysql_port) as (db, address), container(
+                   '--volume', f'{volumes[0]}:/var/lib/mysql', host_port=mysql_port) as (db, address), container(
             'rabbitmq:3.13-management', 5672, {'RABBITMQ_DEFAULT_USER': 'portal',
-                                                'RABBITMQ_DEFAULT_PASS': broker},
+                                                'RABBITMQ_DEFAULT_PASS': broker,
+                                                'RABBITMQ_PID_FILE': '/var/lib/rabbitmq/portal.pid'},
+            '--hostname', 'portal-broker', '--volume', f'{volumes[1]}:/var/lib/rabbitmq',
             '-p', '127.0.0.1::15672') as (mq, rabbit):
-        seed_database(db, root_password, password, accounts)
-        subprocess.run(['docker', 'exec', mq, 'rabbitmqctl', 'await_startup'], timeout=90, check=True)
-        yield accounts, dict(os.environ, DB_ADDRESS=address, DB_PASSWORD=password,
+        wait_mysql(db, password)
+        if seed:
+            seed_database(db, root_password, password, accounts)
+        # A restored MySQL instance may be ready before Erlang has even registered its node.
+        subprocess.run(['docker', 'exec', mq, 'rabbitmqctl', 'wait', '/var/lib/rabbitmq/portal.pid',
+                        '--timeout', '90'], timeout=100, check=True)
+        yield dict(os.environ, DB_ADDRESS=address, DB_PASSWORD=password,
                              SPRING_RABBITMQ_HOST='127.0.0.1', SPRING_RABBITMQ_PORT=rabbit.split(':')[1],
                              SPRING_RABBITMQ_USERNAME='portal', SPRING_RABBITMQ_PASSWORD=broker,
                              SPRING_SECURITY_USER_NAME='fixture', SPRING_SECURITY_USER_PASSWORD=secrets.token_hex(24),
