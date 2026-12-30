@@ -12,7 +12,7 @@ permissions:
 jobs:
   generated:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -36,9 +36,66 @@ jobs:
           ref: 4659a6d58c5c611f1f1fb699233a73947e6475cb
           path: runtime
           persist-credentials: false
-          sparse-checkout: Batch/org.egovframe.rte.bat.core
-      - name: Test bat-core and run generated Batch CLI jobs
+          sparse-checkout: |
+            Batch/org.egovframe.rte.bat.core
+            Integration/org.egovframe.rte.itl.integration
+      - name: Test Batch nature, CLI, Quartz and Web
         run: python3 .github/ci/test-boot-batch.py ${{ matrix.boot }} runtime
+      - name: Verify Simple Backend and Device API
+        run: |
+          python3 .github/ci/boot_simple.py ${{ matrix.boot }} egovframework.boot.dev.imp.ide/examples/egovframe-boot-simple-backend.zip
+          python3 .github/ci/boot_mobile.py ${{ matrix.boot }} egovframework.hdev.imp.ide/examples/web/egovframe-mobile-deviceapi.zip
+
+  archives:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        java: [17, 21, 25]
+        boot: ['4.1.4', '4.2.1']
+        family: [portal, war]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c
+        if: matrix.family == 'portal'
+        with:
+          gradle-version: '9.9.4'
+          cache-disabled: true
+      - name: Verify MSA portal services
+        if: matrix.family == 'portal'
+        run: python3 .github/ci/boot_msa.py ${{ matrix.boot }} egovframework.boot.dev.imp.ide/examples
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: matrix.family == 'war'
+        with:
+          repository: leejongyoung/egovframe-runtime
+          ref: 4659a6d58c5c611f1f1fb699233a73947e6475cb
+          path: runtime
+          persist-credentials: false
+          sparse-checkout: Batch/org.egovframe.rte.bat.core
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: matrix.family == 'war'
+        with:
+          repository: leejongyoung/egovframe-runtime
+          ref: b033e1ff9e2c4bd3bc8d1f30d765c50d9287d3f7
+          path: security-runtime
+          persist-credentials: false
+          sparse-checkout: Foundation/org.egovframe.rte.fdl.security
+      - name: Verify classic and mobile projects
+        if: matrix.family == 'war'
+        env:
+          EGOV_RUNTIME: ${{ github.workspace }}/runtime
+          EGOV_SECURITY_RUNTIME: ${{ github.workspace }}/security-runtime
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y mariadb-server mariadb-client
+          python3 .github/ci/boot_war.py ${{ matrix.boot }} .
 
   build:
     name: Build and test (JDK ${{ matrix.java }})

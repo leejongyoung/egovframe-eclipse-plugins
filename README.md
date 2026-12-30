@@ -280,6 +280,24 @@ java tools/build-site.java --eclipse '../*.app' --no-archive -Dsite.dir=/tmp/sit
 ※ 결과물에는 저장된 소스 코드를 새로 컴파일한 클래스가 들어간다. Eclipse에서 저장하지 않은 변경은 포함되지 않는다.  
 ※ macOS(Eclipse 2026-06)에서 검증하였다. Windows와 Linux에서는 아직 검증하지 않았다.  
 
+## Spring Boot 4 생성물 시험
+
+개인 포크의 `experiment/spring7-boot4`에서만 제공하는 검증 경로입니다. 마법사의 기존 배치 ZIP을 바꾸지 않고 DB·파일 각각의 명령행·Quartz·Web 프로젝트를 새 디렉터리에 생성합니다. 정식 지원 조합은 아닙니다.
+
+JDK 17·21·25 중 하나와 Maven 3.9, Python 3.11 이상을 사용하세요. 저장소 루트에서 실행하며 `runtime`과 `generated`는 새 경로여야 합니다.
+
+```sh
+git clone --filter=blob:none --sparse https://github.com/leejongyoung/egovframe-runtime.git runtime
+git -C runtime sparse-checkout set Batch/org.egovframe.rte.bat.core Integration/org.egovframe.rte.itl.integration
+git -C runtime checkout --detach 4659a6d58c5c611f1f1fb699233a73947e6475cb
+python3 .github/ci/test-boot-batch.py 4.2.1 runtime --output generated
+(cd generated/db-web && java -jar target/db-web-1.0.0.jar --server.address=127.0.0.1)
+```
+
+브라우저에서 `http://127.0.0.1:9300/batchList.do`를 열고 작업을 선택한 후 **배치실행**을 누르세요. 파일 작업은 DB 서버를 종료한 뒤 `generated/file-web`에서 `file-web-1.0.0.jar`를 실행합니다. `--output`을 생략하면 검사 후 사본을 삭제합니다. 비교 기준은 `4.1.4`입니다. 두 버전 모두 Java 17 바이트코드를 사용합니다. 배치 저장소는 예제용 인메모리 HSQLDB입니다. 운영 DB에 초기화 SQL을 적용하지 마세요.
+
+Simple Backend, Device API, MSA 포털, 일반·모바일 WAR 검증은 [Java CI](.github/workflows/maven.yml)의 생성물 작업을 참조하세요.
+
 ## 참조
 1. [개발환경 가이드](https://www.egovframe.go.kr/docs/5.0/egovframe-development/)
 2. [개발환경 다운로드](https://www.egovframe.go.kr/home/sub.do?menuNo=107)

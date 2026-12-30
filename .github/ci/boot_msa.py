@@ -1,0 +1,310 @@
+#!/usr/bin/env python3
+"""Generate and exercise the nine MSA applications from either ZIP distribution."""
+
+import argparse
+import json
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+import textwrap
+from threading import Timer
+import time
+from urllib.error import HTTPError
+from urllib.request import urlopen
+from zipfile import ZipFile
+
+
+CLOUD = {'4.1.4': '2025.1.6', '4.2.1': '2026.0.1'}
+SERVICES = ('discovery', 'config', 'apigateway', 'board-service', 'portal-service',
+            'user-service', 'reserve-check-service', 'reserve-item-service',
+            'reserve-request-service')
+FRAMEWORK_JAR = re.compile(
+    r'spring-(?:aop|aspects|beans|context(?:-support)?|core|expression|jdbc|messaging|orm|'
+    r'r2dbc|tx|web(?:flux|mvc)?)-(\d+\.\d+\.\d+)\.jar'
+)
+
+
+def build_script(text, boot):
+    # Boot's plugin imports its matching BOM via io.spring.dependency-management.
+    # Replace the old parent (including its Tomcat overrides), not just the plugin.
+    text = re.sub(r"id 'org.springframework.boot' version '[^']+'",
+                  f"id 'org.springframework.boot' version '{boot}'", text)
+    text = re.sub(r'(?ms)^dependencyManagement \{.*?^\}', '''dependencyManagement {
+    imports {
+        mavenBom 'org.springframework.cloud:spring-cloud-dependencies:%s'
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 17
+    options.compilerArgs += ['-parameters']
+}''' % CLOUD[boot], text)
+    text = re.sub(r"(?m)^    set\('egovframeBootParentVersion'.*\n", '', text)
+    # Mockito 5 uses inline mocks by default; the standalone artifact is no longer managed.
+    text = text.replace("    testImplementation 'org.mockito:mockito-inline'\n", '')
+    versions = {'springdocVersion': '3.3.1', 'feignReactorVersion': '5.0.0',
+                'r2dbcMysqlVersion': '1.4.3', 'logstashLogbackEncoderVersion': '9.0'}
+    for name, version in versions.items():
+        text = re.sub(rf"(?m)^    set\('{name}', .*", f"    set('{name}', '{version}')", text)
+    # The 4.3.2 archive targets Java 8, Sleuth, javax.persistence and springdoc 1.
+    text = re.sub(r"(?ms)^// QueryDSL Q클래스의 @Generated .*?^\}\n", '', text)
+    text = re.sub(r'(?m)^    annotationProcessor "com.querydsl:querydsl-apt:.*',
+                  "    annotationProcessor 'com.querydsl:querydsl-apt::jakarta'", text)
+    text = text.replace("    implementation 'org.ehcache:ehcache'", """    implementation('org.ehcache:ehcache') {
+        capabilities { requireCapability 'org.ehcache:ehcache-jakarta' }
+    }
+    runtimeOnly 'org.glassfish.jaxb:jaxb-runtime'""")
+    changes = {
+        'JavaVersion.VERSION_1_8': 'JavaVersion.VERSION_17',
+        'org.egovframe.rte.fdl.cmmn': 'egovframe-rte-fdl-cmmn',
+        'org.egovframe.rte.fdl.logging': 'egovframe-rte-fdl-logging',
+        "egovframe-rte-fdl-cmmn'": "egovframe-rte-fdl-cmmn:5.1.0'",
+        "egovframe-rte-psl-data-jpa'": "egovframe-rte-psl-data-jpa:5.1.0'",
+        'javax.persistence:javax.persistence-api:2.2': 'jakarta.persistence:jakarta.persistence-api',
+        'javax.annotation:javax.annotation-api:1.3.2': 'jakarta.annotation:jakarta.annotation-api',
+        "com.querydsl:querydsl-jpa'": "com.querydsl:querydsl-jpa::jakarta'",
+        "['com.querydsl.version']": "['querydsl.version']",
+        'springdoc-openapi-ui:': 'springdoc-openapi-starter-webmvc-ui:',
+        'springdoc-openapi-webflux-ui:': 'springdoc-openapi-starter-webflux-ui:',
+        "spring-cloud-starter-gateway'": "spring-cloud-starter-gateway-server-webflux'",
+        'org.springframework.cloud:spring-cloud-starter-sleuth': 'io.micrometer:micrometer-tracing-bridge-brave',
+        'org.springframework.cloud:spring-cloud-sleuth-zipkin': 'io.zipkin.reporter2:zipkin-reporter-brave',
+        "spring-boot-starter-web'": "spring-boot-starter-webmvc'",
+        "spring-boot-starter-webflux'": ("spring-boot-starter-webflux'\n"
+                                         "    implementation 'org.springframework.boot:spring-boot-starter-webclient'"),
+        "spring-boot-starter-oauth2-client'": "spring-boot-starter-security-oauth2-client'",
+        "commons-io:commons-io'": "commons-io:commons-io:2.21.0'",
+        "commons-net:commons-net'": "commons-net:commons-net:3.12.0'",
+        "testImplementation 'com.h2database:h2'": "runtimeOnly 'com.h2database:h2'",
+        "testImplementation 'io.r2dbc:r2dbc-h2'": "runtimeOnly 'io.r2dbc:r2dbc-h2'",
+    }
+    for old, new in changes.items():
+        text = text.replace(old, new)
+    return text
+
+
+def java_source(text):
+    text = re.sub(r'\bjavax\.(annotation|mail|persistence|servlet|validation)\.', r'jakarta.\1.', text)
+    # R2DBC update now returns Mono<Long>.
+    text = re.sub(r'Reserve\.class\)\s*\.map\(Integer::longValue\);.*', 'Reserve.class);', text)
+    changes = {
+        'boot.autoconfigure.domain.EntityScan': 'boot.persistence.autoconfigure.EntityScan',
+        'boot.autoconfigure.orm.jpa.Hibernate': 'boot.hibernate.autoconfigure.Hibernate',
+        'boot.autoconfigure.orm.jpa.JpaProperties': 'boot.jpa.autoconfigure.JpaProperties',
+        'boot.orm.jpa.EntityManagerFactoryBuilder': 'boot.jpa.EntityManagerFactoryBuilder',
+        'boot.web.reactive.error.': 'boot.webflux.error.',
+        'org.springdoc.core.GroupedOpenApi': 'org.springdoc.core.models.GroupedOpenApi',
+        'org.springdoc.core.SwaggerUiConfigParameters': 'org.springdoc.core.properties.SwaggerUiConfigParameters',
+        'e.getStatus().value()': 'e.getStatusCode().value()',
+        'status(e.getStatus())': 'status(e.getStatusCode())',
+        'getHeaders().containsKey(': 'getHeaders().containsHeader(',
+        'new DaoAuthenticationProvider();\n        authProvider.setUserDetailsService(userService);':
+            'new DaoAuthenticationProvider(userService);',
+        'security.web.util.matcher.AntPathRequestMatcher': 'security.web.servlet.util.matcher.PathPatternRequestMatcher',
+        'security.web.util.matcher.OrRequestMatcher': 'security.web.util.matcher.RequestMatchers',
+        'new OrRequestMatcher(': 'RequestMatchers.anyOf(',
+        'Mono<AuthorizationDecision> check(': 'Mono<org.springframework.security.authorization.AuthorizationResult> authorize(',
+        '.map(AuthorizationDecision::new)': '.<org.springframework.security.authorization.AuthorizationResult>map(AuthorizationDecision::new)',
+    }
+    for old, new in changes.items():
+        text = text.replace(old, new)
+    return re.sub(r'new AntPathRequestMatcher\((\w+), HttpMethod.POST.name\(\)\)',
+                  r'PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, \1)', text)
+
+
+def generate(archives, root, boot):
+    bundle = archives / 'egovframe-msa-portal-backend.zip'
+    bundled = bundle.exists()
+    if bundled:
+        with ZipFile(bundle) as z:
+            z.extractall(root)
+    for service in SERVICES:
+        project = root / f'msa-{service}'
+        if not bundled:
+            with ZipFile(archives / f'{project.name}.zip') as z:
+                z.extractall(project)
+        build = project / 'build.gradle'
+        build.write_text(build_script(build.read_text(), boot))
+        config = project / 'src/main/resources/application.yml'
+        yaml = config.read_text().replace('org.hibernate.dialect.MySQL8Dialect',
+                                          'org.hibernate.dialect.MySQLDialect')
+        if service == 'apigateway' and '    gateway:\n      routes:' in yaml:
+            head, routes = yaml.split('    gateway:\n', 1)
+            routes, rest = routes.split('\n# springdoc', 1)
+            yaml = (head + '    gateway:\n      server:\n        webflux:\n'
+                    + textwrap.indent(routes, '    ') + '\n# springdoc' + rest)
+        config.write_text(yaml)
+        for path in (project / 'src/main/java').rglob('*.java'):
+            before = path.read_text()
+            after = java_source(before)
+            if before != after:
+                path.write_text(after)
+    # Aggregate independent wizard projects so Gradle resolves the plugins once.
+    (root / 'settings.gradle').write_text(''.join(f"include 'msa-{s}'\n" for s in SERVICES))
+
+
+def check_archive(jar, boot):
+    with ZipFile(jar) as z:
+        versions = set()
+        has_classes = False
+        for entry in z.infolist():
+            name = entry.filename
+            if name.startswith('BOOT-INF/lib/'):
+                match = FRAMEWORK_JAR.fullmatch(name.removeprefix('BOOT-INF/lib/'))
+                if match:
+                    versions.add(match[1])
+            elif name.startswith('BOOT-INF/classes/') and name.endswith('.class'):
+                has_classes = True
+                with z.open(entry) as f:
+                    if int.from_bytes(f.read(8)[6:], 'big') != 61:
+                        raise ValueError(f'Not Java 17 bytecode: {name}')
+        if not has_classes:
+            raise ValueError(f'No application classes in {jar}')
+        z.getinfo(f'BOOT-INF/lib/spring-boot-{boot}.jar')
+        if len(versions) != 1 or not next(iter(versions)).startswith('7.'):
+            raise ValueError(f'Unexpected Spring Framework versions in {jar}: {versions}')
+        z.getinfo(f'BOOT-INF/lib/spring-core-{versions.pop()}.jar')
+
+
+def launch_args(root, service):
+    # Keep the templates' application contexts and use their local test configuration.
+    # No Config client, registration, broker, tracing or SMTP server is needed.
+    options = [
+        '--server.address=127.0.0.1', '--server.port=0',
+        '--spring.cloud.config.enabled=false', '--spring.cloud.bus.enabled=false',
+        '--spring.cloud.stream.function.autodetect=false',
+        '--management.tracing.enabled=false', '--management.health.rabbit.enabled=false',
+        '--management.health.mail.enabled=false', '--management.endpoint.health.probes.enabled=true',
+        '--management.endpoint.health.show-components=always',
+        '--eureka.client.register-with-eureka=false', '--eureka.client.fetch-registry=false',
+    ]
+    if service != 'discovery':
+        options.append('--eureka.client.enabled=false')
+    if service not in ('config', 'discovery'):
+        config = root / 'msa-config/config'
+        files = [(config / 'application.yml').as_uri()]
+        if service.endswith('-service'):
+            files.append((config / f'{service}-test.yml').as_uri())
+        options.append('--spring.config.import=' + ','.join(files))
+    if service.startswith('reserve-'):
+        # The distributable has the MySQL schema but not the source tree's test DDL.
+        project = root / f'msa-{service}'
+        sql = (project / 'src/main/resources/schema.sql').read_text()
+        sql = re.sub(r'(BIGINT|SMALLINT|TINYINT)\(\d+\)', r'\1', sql)
+        sql = sql.replace(' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4', '')
+        sql = re.sub(r'ALTER TABLE (\w+) COMMENT ', r'COMMENT ON TABLE \1 IS ', sql)
+        schema = project / 'schema-h2.sql'
+        schema.write_text(sql)
+        options.extend(['--spring.r2dbc.url=r2dbc:h2:mem:///testdb?MODE=MySQL&DB_CLOSE_DELAY=-1',
+                        '--spring.sql.init.mode=always',
+                        f'--spring.sql.init.schema-locations={schema.as_uri()}'])
+    elif service.endswith('-service'):
+        options.extend(['--spring.jpa.hibernate.ddl-auto=create-drop',
+                        '--spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.H2Dialect',
+                        '--spring.jpa.show-sql=false'])
+    if service == 'user-service':
+        # Hibernate creates the schema. The release ZIP omits src/test's h2/data.sql.
+        options.extend(['--spring.sql.init.mode=never',
+                        '--spring.security.oauth2.client.registration.kakao.client-authentication-method=client_secret_post'])
+    return options
+
+
+def check_http(service, port):
+    base = f'http://127.0.0.1:{port}'
+
+    def get(path):
+        with urlopen(base + path, timeout=15) as response:
+            return response.read().decode()
+
+    # "Started" precedes ApplicationReadyEvent. The gateway only permits single-level
+    # /actuator/* paths, so distinguish that transition via health's component status.
+    deadline = time.monotonic() + 20
+    while True:
+        try:
+            health = json.loads(get('/actuator/health'))
+        except HTTPError as exc:
+            if exc.code != 503:
+                raise
+            health = json.load(exc)
+            readiness = health.get('components', {}).get('readinessState', {}).get('status')
+            if readiness == 'OUT_OF_SERVICE' and time.monotonic() < deadline:
+                time.sleep(0.25)
+                continue
+            raise RuntimeError(f'{service} unavailable: {health}') from exc
+        if health['status'] != 'UP':
+            raise RuntimeError(f'{service} health is not UP: {health}')
+        break
+    if service.endswith('-service'):
+        # Exercise each template's own controller and verify local Config properties.
+        status = get('/actuator/health-info')
+        title = service.replace('-', ' ').title()
+        if (f'GET {title} on' not in status or f'local.server.port :{port}' not in status
+                or 'egov.message :hello' not in status):
+            raise RuntimeError(f'Unexpected {service} status: {status}')
+    elif service == 'config':
+        sources = json.loads(get('/board-service/test'))['propertySources']
+        if not any(item['source'].get('egov.message') == 'hello' for item in sources):
+            raise RuntimeError('Config server did not load the native repository')
+    elif service == 'apigateway':
+        urls = {item['url'] for item in json.loads(get('/v3/api-docs/swagger-config'))['urls']}
+        expected = {f'/{s}/v3/api-docs' for s in SERVICES if s.endswith('-service')}
+        if not expected.issubset(urls):
+            raise RuntimeError(f'Missing gateway routes: {expected - urls}')
+
+
+def exercise(root, service, boot):
+    project = root / f'msa-{service}'
+    jar = project / 'build/libs' / f'{project.name}.jar'
+    check_archive(jar, boot)
+    cmd = ['java', '-XX:TieredStopAtLevel=1', f'-Duser.home={root}', '-jar', str(jar),
+           *launch_args(root, service)]
+    log = project / 'startup.log'
+    with log.open('w') as output, subprocess.Popen(cmd, cwd=project, stdout=subprocess.PIPE,
+                                                 stderr=subprocess.STDOUT, text=True) as app:
+        timeout = Timer(120, app.kill)
+        timeout.start()
+        try:
+            port = None
+            for line in app.stdout:
+                output.write(line)
+                match = re.search(r'(?:Netty|Tomcat) started on port (\d+)', line)
+                if match:
+                    port = int(match[1])
+                if port and re.search(r'Started \w+Application in ', line):
+                    break
+            else:
+                raise RuntimeError(f'{service} did not start')
+            check_http(service, port)
+            print(f'{service} | Boot {boot} | Java 17 | HTTP {port} UP', flush=True)
+        except Exception:
+            output.flush()
+            for line in log.read_text()[-12000:].splitlines():
+                if not re.search(r'password|secret|token', line, re.I):
+                    print(line, flush=True)
+            raise
+        finally:
+            timeout.cancel()
+            app.terminate()
+            try:
+                app.communicate(timeout=15)
+            except subprocess.TimeoutExpired:
+                app.kill()
+                app.wait()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('boot', choices=CLOUD)
+    parser.add_argument('archives', type=Path)
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        generate(args.archives, root, args.boot)
+        subprocess.run(['gradle', '--no-daemon', '--max-workers=2', 'build'], cwd=root, check=True)
+        for service in SERVICES:
+            exercise(root, service, args.boot)
+
+
+if __name__ == '__main__':
+    main()
