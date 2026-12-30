@@ -2,13 +2,17 @@
 """Generate and exercise the nine MSA applications from either ZIP distribution."""
 
 import argparse
+from contextlib import ExitStack, contextmanager
+import hashlib
 import json
+import os
 from pathlib import Path
 import re
+import secrets
+import socket
 import subprocess
 import tempfile
 import textwrap
-from threading import Timer
 import time
 from urllib.error import HTTPError
 from urllib.request import urlopen
@@ -167,11 +171,11 @@ def check_archive(jar, boot):
         z.getinfo(f'BOOT-INF/lib/spring-core-{versions.pop()}.jar')
 
 
-def launch_args(root, service):
+def launch_args(root, service, *, mysql=False, port=0):
     # Keep the templates' application contexts and use their local test configuration.
     # No Config client, registration, broker, tracing or SMTP server is needed.
     options = [
-        '--server.address=127.0.0.1', '--server.port=0',
+        '--server.address=127.0.0.1', f'--server.port={port}',
         '--spring.cloud.config.enabled=false', '--spring.cloud.bus.enabled=false',
         '--spring.cloud.stream.function.autodetect=false',
         '--management.tracing.enabled=false', '--management.health.rabbit.enabled=false',
@@ -199,6 +203,9 @@ def launch_args(root, service):
         options.extend(['--spring.r2dbc.url=r2dbc:h2:mem:///testdb?MODE=MySQL&DB_CLOSE_DELAY=-1',
                         '--spring.sql.init.mode=always',
                         f'--spring.sql.init.schema-locations={schema.as_uri()}'])
+    elif mysql:
+        # The official dump owns the schema shared by the three services.
+        options.extend(['--spring.jpa.hibernate.ddl-auto=none', '--spring.jpa.show-sql=false'])
     elif service.endswith('-service'):
         options.extend(['--spring.jpa.hibernate.ddl-auto=create-drop',
                         '--spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.H2Dialect',
@@ -253,57 +260,160 @@ def check_http(service, port):
             raise RuntimeError(f'Missing gateway routes: {expected - urls}')
 
 
-def exercise(root, service, boot):
+@contextmanager
+def running(root, service, boot, *, database=None, peers=None, gateway_port=0):
     project = root / f'msa-{service}'
     jar = project / 'build/libs' / f'{project.name}.jar'
     check_archive(jar, boot)
     cmd = ['java', '-XX:TieredStopAtLevel=1', f'-Duser.home={root}', '-jar', str(jar),
-           *launch_args(root, service)]
+           *launch_args(root, service, mysql=database is not None, port=gateway_port)]
+    if peers is not None:
+        for name, port in peers.items():
+            key = name.upper() if service == 'apigateway' else name
+            cmd.append(f'--spring.cloud.discovery.client.simple.instances[{key}][0].uri=http://127.0.0.1:{port}')
+        if service == 'portal-service':
+            # Match the template's 10s slow-call threshold. A cold Feign call can exceed
+            # the default 1s time limit and silently produce /board/null/... links.
+            cmd.append('--resilience4j.timelimiter.instances.board.timeout-duration=10s')
+        if gateway_port:
+            cmd.append(f'--apigateway.host=http://127.0.0.1:{gateway_port}')
+    # Log to disk: services keep writing after startup while their peers run.
     log = project / 'startup.log'
-    with log.open('w') as output, subprocess.Popen(cmd, cwd=project, stdout=subprocess.PIPE,
-                                                 stderr=subprocess.STDOUT, text=True) as app:
-        timeout = Timer(120, app.kill)
-        timeout.start()
+    with log.open('wb') as output, subprocess.Popen(
+            cmd, cwd=project, env=database, stdout=output, stderr=subprocess.STDOUT) as app:
         try:
+            deadline = time.monotonic() + 120
             port = None
-            for line in app.stdout:
-                output.write(line)
-                match = re.search(r'(?:Netty|Tomcat) started on port (\d+)', line)
-                if match:
-                    port = int(match[1])
-                if port and re.search(r'Started \w+Application in ', line):
-                    break
-            else:
-                raise RuntimeError(f'{service} did not start')
+            with log.open('rb') as stream:
+                pending = b''
+                while app.poll() is None and time.monotonic() < deadline:
+                    line = stream.readline()
+                    if not line:
+                        time.sleep(0.1)
+                        continue
+                    pending += line
+                    if not pending.endswith(b'\n'):
+                        continue
+                    match = re.search(rb'(?:Netty|Tomcat) started on port (\d+)', pending)
+                    if match:
+                        port = int(match[1])
+                    if port and re.search(rb'Started \w+Application in ', pending):
+                        break
+                    pending = b''
+                else:
+                    raise RuntimeError(f'{service} did not start')
             check_http(service, port)
-            print(f'{service} | Boot {boot} | Java 17 | HTTP {port} UP', flush=True)
+            yield port
         except Exception:
-            output.flush()
-            for line in log.read_text()[-12000:].splitlines():
+            for line in log.read_text(errors='replace')[-12000:].splitlines():
                 if not re.search(r'password|secret|token', line, re.I):
                     print(line, flush=True)
             raise
         finally:
-            timeout.cancel()
             app.terminate()
             try:
-                app.communicate(timeout=15)
+                app.wait(timeout=15)
             except subprocess.TimeoutExpired:
                 app.kill()
                 app.wait()
+
+
+@contextmanager
+def portal_database():
+    # Both the v4.3.0 tag and the 5.x template use this standalone portal dump.
+    url = ('https://raw.githubusercontent.com/eGovFramework/egovframe-msa-edu/'
+           'e7549c2fb267a354fd86977973d1b19b55db7efb/docker-compose/mysql/msaportal.sql')
+    with urlopen(url, timeout=30) as response:
+        sql = response.read()
+    if hashlib.sha256(sql).hexdigest() != '29bb5aa602e10970b9042e359dcd16b2b88b941dd4519d61e6f7af10b4ef8892':
+        raise ValueError('Unexpected MSA portal SQL checksum')
+    # Never import the dump into a developer's existing schema.
+    password = secrets.token_hex(24)
+    container = subprocess.check_output([
+        'docker', 'run', '--rm', '-d', '--tmpfs', '/var/lib/mysql', '-p', '127.0.0.1::3306',
+        '-e', 'MYSQL_RANDOM_ROOT_PASSWORD=yes', '-e', 'MYSQL_DATABASE=msaportal',
+        '-e', 'MYSQL_USER=portal', '-e', 'MYSQL_PASSWORD', 'mysql:8.4',
+    ], env=dict(os.environ, MYSQL_PASSWORD=password), text=True).strip()
+    try:
+        # The entrypoint provisions the application user on a socket-only server.
+        # Wait for the final TCP listener before handing the client its SQL input.
+        client = ['docker', 'exec', '-i', '-e', 'MYSQL_PWD', container]
+        env = dict(os.environ, MYSQL_PWD=password)
+        subprocess.run([*client, 'mysqladmin', '--wait=30', '-h127.0.0.1', '-uportal', 'ping'],
+                       env=env, timeout=150, check=True)
+        subprocess.run([*client, 'mysql', '-h127.0.0.1', '-uportal', '--default-character-set=utf8mb4', 'msaportal'],
+                       input=sql, env=env, timeout=90, check=True)
+        address = subprocess.check_output(['docker', 'port', container, '3306'], text=True).strip()
+        yield dict(os.environ, SPRING_DATASOURCE_URL=f'jdbc:mysql://{address}/msaportal',
+                   SPRING_DATASOURCE_USERNAME='portal', SPRING_DATASOURCE_PASSWORD=password,
+                   SPRING_DATASOURCE_DRIVER_CLASS_NAME='com.mysql.cj.jdbc.Driver')
+    finally:
+        subprocess.run(['docker', 'rm', '-f', container], check=True, stdout=subprocess.DEVNULL)
+
+
+def verify_menus(port):
+    base = f'http://127.0.0.1:{port}'
+    for site, roots in [(3, [65, 66, 67, 115]), (2, [52, 54, 55, 126])]:
+        with urlopen(f'{base}/portal-service/api/v1/menu-roles/{site}', timeout=45) as response:
+            menus = json.load(response)
+        if [menu['id'] for menu in menus] != roots:
+            raise RuntimeError(f'Site {site}: incorrect anonymous menu roots')
+        children = [child for menu in menus for child in menu['children']]
+        paths = [child['urlPath'] for child in children if child['menuType'] == 'board']
+        if (len(children) != 12 or paths != ['/board/normal/1', '/board/normal/2',
+                                             '/board/faq/4', '/board/qna/3', '/board/faq/4']):
+            raise RuntimeError(f'Site {site}: incorrect anonymous menu links: {paths}')
+        print(f'Site {site}: anonymous menu HTTP 200, 4 roots, 12 children, board links verified', flush=True)
+    # The board management list is not granted to ROLE_ANONYMOUS.
+    try:
+        with urlopen(f'{base}/board-service/api/v1/boards', timeout=15):
+            raise RuntimeError('Anonymous board management access was not denied')
+    except HTTPError as exc:
+        if exc.code != 401:
+            raise
+        print('Anonymous board management: HTTP 401', flush=True)
+
+
+def linked_portal(root, boot, serve_port):
+    with ExitStack() as stack:
+        db = stack.enter_context(portal_database())
+        peers = {}
+        for service in ('user-service', 'board-service', 'portal-service'):
+            peers[service] = stack.enter_context(running(root, service, boot, database=db, peers=peers))
+        # The authorization callback needs the gateway's own URL before Spring starts.
+        port = serve_port
+        if not port:
+            with socket.socket() as listener:
+                listener.bind(('127.0.0.1', 0))
+                port = listener.getsockname()[1]
+        gateway = stack.enter_context(running(root, 'apigateway', boot, peers=peers, gateway_port=port))
+        verify_menus(gateway)
+        if serve_port:
+            input(f'Gateway http://127.0.0.1:{gateway} — press Enter to stop the portal and remove MySQL. ')
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('boot', choices=CLOUD)
     parser.add_argument('archives', type=Path)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--portal-menu', action='store_true', help='Also check anonymous menus using isolated MySQL')
+    mode.add_argument('--serve-portal', type=int, metavar='PORT', help='Run the linked portal for browser checks')
     args = parser.parse_args()
+    if args.serve_portal is not None and not 1 <= args.serve_portal <= 65535:
+        parser.error('Gateway port must be between 1 and 65535')
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         generate(args.archives, root, args.boot)
-        subprocess.run(['gradle', '--no-daemon', '--max-workers=2', 'build'], cwd=root, check=True)
-        for service in SERVICES:
-            exercise(root, service, args.boot)
+        tasks = ['build'] if args.serve_portal is None else [
+            f':msa-{service}:build' for service in ('apigateway', 'user-service', 'board-service', 'portal-service')]
+        subprocess.run(['gradle', '--no-daemon', '--max-workers=2', *tasks], cwd=root, check=True)
+        if args.serve_portal is None:
+            for service in SERVICES:
+                with running(root, service, args.boot) as port:
+                    print(f'{service} | Boot {args.boot} | Java 17 | HTTP {port} UP', flush=True)
+        if args.portal_menu or args.serve_portal is not None:
+            linked_portal(root, args.boot, args.serve_portal)
 
 
 if __name__ == '__main__':

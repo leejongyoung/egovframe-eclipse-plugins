@@ -298,6 +298,16 @@ python3 .github/ci/test-boot-batch.py 4.2.1 runtime --output generated
 
 Simple Backend, Device API, MSA 포털, 일반·모바일 WAR 검증은 [Java CI](.github/workflows/maven.yml)의 생성물 작업을 참조하세요.
 
+### MSA 사용자 포털 메뉴
+
+빈 H2에는 사용자 포털이 처음 요청하는 공개 메뉴의 권한 정보가 없습니다. Gradle 9.9.4와 Docker를 준비한 뒤 다음 명령으로 Gateway·사용자·게시판·포털을 함께 실행하세요.
+
+```sh
+python3 .github/ci/boot_msa.py 4.2.1 egovframework.boot.dev.imp.ide/examples --serve-portal 8000
+```
+
+[공식 초기 데이터](https://github.com/eGovFramework/egovframe-msa-edu/blob/e7549c2fb267a354fd86977973d1b19b55db7efb/docker-compose/mysql/msaportal.sql)의 SHA-256을 확인한 뒤 루프백 전용 MySQL 8.4 컨테이너에만 적용합니다. 사이트 3·2의 공개 메뉴와 게시판 링크, 비로그인 사용자의 관리 목록 접근 거부를 검사합니다. 사용자 포털의 `SERVER_API_URL`을 `http://127.0.0.1:8000`으로 설정하고 `/auth/login`을 여세요. Enter를 누르면 서버와 임시 DB가 종료됩니다. `--serve-portal 8000` 대신 `--portal-menu`를 지정하면 9개 서비스의 개별 검사와 메뉴 연동 검사를 실행한 뒤 자동 종료합니다.
+
 ## 참조
 1. [개발환경 가이드](https://www.egovframe.go.kr/docs/5.0/egovframe-development/)
 2. [개발환경 다운로드](https://www.egovframe.go.kr/home/sub.do?menuNo=107)
