@@ -8,7 +8,7 @@ import subprocess
 import time
 
 from portal_disaster import REQUEST, RESULT, docker, run_amqp, wait_queues
-from portal_recovery import Broker, verify_approval
+from portal_recovery import Broker, query_db, verify_approval
 from portal_stack import Client, ITEM, container, wait_rabbit
 
 
@@ -28,13 +28,13 @@ def bridge(stack):
 
 
 @contextmanager
-def cluster(env, free_port):
+def cluster(env, free_port, *, policy='ignore'):
     with ExitStack() as stack:
         network = bridge(stack)
         password = secrets.token_hex(24)
         settings = {'RABBITMQ_DEFAULT_USER': 'portal', 'RABBITMQ_DEFAULT_PASS': password,
                     'RABBITMQ_ERLANG_COOKIE': secrets.token_hex(32), 'ERL_FLAGS': '+S 2:2',
-                    'RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS': '-kernel net_ticktime 10 -rabbit cluster_partition_handling ignore',
+                    'RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS': f'-kernel net_ticktime 10 -rabbit cluster_partition_handling {policy}',
                     'RABBITMQ_PID_FILE': '/var/lib/rabbitmq/portal.pid'}
         addresses, nodes = [], {}
         for host in ('portal-a', 'portal-b', 'portal-c'):
@@ -154,6 +154,91 @@ def wait_members(node, expected):
         time.sleep(1)
 
 
+@contextmanager
+def partition(nodes, name):
+    node = nodes[name]
+    docker('network', 'disconnect', node.network, node.cid)
+    try:
+        yield
+    finally:
+        docker('network', 'connect', '--alias', name.split('@')[1], node.network, node.cid)
+
+
+def wait_paused(node):
+    deadline = time.monotonic() + 90
+    while True:
+        running = subprocess.check_output(['docker', 'exec', node.cid, 'rabbitmqctl', '-q', 'eval',
+                                           'lists:keymember(rabbit, 1, application:which_applications()).'],
+                                          text=True, timeout=20).strip()
+        if running == 'false':
+            return
+        if time.monotonic() >= deadline:
+            raise RuntimeError('The isolated RabbitMQ app did not pause')
+        time.sleep(1)
+
+
+def verify_retry(root, nodes, gateway, accounts, db, env):
+    user = Client(gateway, 'USER', accounts['USER'])
+    primary = nodes['rabbit@portal-a']
+    api = primary.api
+    # Publisher confirms cover every route. Only the disposable two-voter route will lose quorum.
+    # The real request queue and the independent delivery observer retain three voters.
+    for queue, voters in (('retry-copies', 3), ('confirm-gate', 2)):
+        api.request(f'queues/%2F/{queue}', {'durable': True, 'arguments': {
+            'x-queue-type': 'quorum', 'x-quorum-initial-group-size': voters}}, 'PUT')
+        api.request(f'bindings/%2F/e/reserve-request.topic/q/{queue}', {'routing_key': '#', 'arguments': {}})
+    gate = api.request('queues/%2F/confirm-gate', method='GET')
+    if len(gate['members']) != 2 or gate['leader'] != 'rabbit@portal-a':
+        raise RuntimeError('Expected two confirm-gate voters with the publisher side as leader')
+    isolated, = set(gate['members']) - {gate['leader']}
+    with (root / 'msa-reserve-request-service/startup.log').open('rb') as log, partition(nodes, isolated):
+        wait_paused(nodes[isolated])
+        wait_members(primary, set(nodes) - {isolated})
+        log.seek(0, 2)
+        rid = user.reserve(user.api(ITEM), 3)
+        deadline = time.monotonic() + 35
+        timed_out = published = False
+        while not (published and timed_out):
+            line = log.readline()
+            if time.monotonic() >= deadline:
+                raise RuntimeError('No outbox confirmation timeout during the partition')
+            if not line:
+                time.sleep(0.2)
+                continue
+            published |= b'ReservationOutbox.publish(' in line
+            timed_out |= b'java.util.concurrent.TimeoutException' in line
+        if query_db(db, env, f"SELECT quantity FROM reservation.reserve_request_outbox WHERE reserve_id='{rid}'") != '3':
+            raise RuntimeError('Unconfirmed reservation was removed from the outbox')
+
+    # Restore only the link. Neither the clients nor the broker applications are restarted by the test.
+    wait_members(primary, set(nodes))
+    wait_members(nodes[isolated], set(nodes))
+    deadline = time.monotonic() + 60
+    while query_db(db, env, 'SELECT COUNT(*) FROM reservation.reserve_request_outbox') != '0':
+        if time.monotonic() >= deadline:
+            raise RuntimeError('The original outbox entry did not get a successful retry')
+        time.sleep(0.5)
+    for _ in range(2):
+        copy = api.receive('retry-copies')
+        if copy['redelivered'] or json.loads(copy['payload']) != {'reserveId': rid, 'reserveItemId': 1, 'reserveQty': 3}:
+            raise RuntimeError('Expected independent sends of the same reservation')
+    for queue in ('confirm-gate', 'retry-copies'):
+        api.request(f'queues/%2F/{queue}', method='DELETE')
+    # Require repeated real replies, not just two attempted sends or a single successful delivery.
+    deadline = time.monotonic() + 45
+    while api.request(f'queues/%2F/{rid}', method='GET').get('messages_ready', 0) < 2:
+        if time.monotonic() >= deadline:
+            raise RuntimeError('Both request copies must reach the inventory and reply consumers')
+        time.sleep(1)
+    queues = topology(nodes, rid)
+    for name in queues:
+        verify_commit(primary, name, set(nodes))
+    print('Auto-rejoin: minority paused, link restored, 3 voters and 14 portal queues synchronized', flush=True)
+    verify_approval(user, rid, 3, db, env)
+    wait_queues(primary.cid, {REQUEST: 0, RESULT: 0, REQUEST + '.dlq': 0, RESULT + '.dlq': 0})
+    print('Retry: confirm timeout, same ID delivered twice, one SSE, outbox empty, stock 10 -> 7 -> 10', flush=True)
+
+
 def verify_quorum_loss(root, nodes, env, reply):
     queues = topology(nodes, reply, serving=False)
     leader = queues[reply]['leader']
@@ -166,16 +251,13 @@ def verify_quorum_loss(root, nodes, env, reply):
                  str(quorum).lower(), label, *queues)
 
     publish(isolated, 'before')
-    docker('network', 'disconnect', isolated.network, isolated.cid)
-    try:
+    with partition(nodes, leader):
         wait_members(isolated, {leader})
         wait_members(peer, majority)
         publish(isolated, 'minority', quorum=False)
         publish(peer, 'majority')
         # Rejoin only the minority from the authoritative pair. Do not merge two live Mnesia partitions.
         docker('exec', isolated.cid, 'rabbitmqctl', '-q', 'stop_app', stdout=subprocess.DEVNULL)
-    finally:
-        docker('network', 'connect', '--alias', leader.split('@')[1], isolated.network, isolated.cid)
     docker('exec', isolated.cid, 'rabbitmqctl', '-q', 'start_app', stdout=subprocess.DEVNULL)
     wait_members(peer, set(nodes))
     healed = topology(nodes, reply, serving=False)

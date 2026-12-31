@@ -103,8 +103,9 @@ def java_source(text):
         'e.getStatus().value()': 'e.getStatusCode().value()',
         'status(e.getStatus())': 'status(e.getStatusCode())',
         'getHeaders().containsKey(': 'getHeaders().containsHeader(',
-        # Do not pace the merged reply stream at the same rate as its keepalive.
-        '.mergeWith(f)\n            .delayElements(Duration.ofSeconds(5));': '.mergeWith(f);',
+        # Retry deliveries can repeat the decision. Complete this reservation's SSE on its first result.
+        '.mergeWith(f)\n            .delayElements(Duration.ofSeconds(5));':
+            '.mergeWith(f)\n            .takeUntil(value -> !"no news is good news".equals(value));',
         # The synchronous Rabbit listener must finish the DB change before it
         # acknowledges the message and publishes the result to the SSE client.
         'reserveService.updateStatus(message.getPayload().getReserveId(), ReserveStatus.APPROVE).subscribe();':
@@ -480,6 +481,10 @@ def linked_portal(root, boot, serve_port):
             portal_online.verify(gateway, accounts, snapshot, db, mq, env)
 
         import portal_cluster
+        with portal_cluster.cluster(env, free_port, policy='pause_minority') as (nodes, clustered):
+            with services(root, boot, None, clustered, pause_dispatch=False, clustered=True) as (gateway, _, _):
+                portal_cluster.verify_retry(root, nodes, gateway, accounts, db, clustered)
+
         with portal_cluster.cluster(env, free_port) as (nodes, clustered):
             with services(root, boot, None, clustered, pause_dispatch=False, clustered=True) as (gateway, _, _):
                 reply = portal_cluster.failover(nodes, gateway, accounts, db, clustered)

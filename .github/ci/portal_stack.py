@@ -223,15 +223,20 @@ class Client:
         with urlopen(stream, timeout=30) as events:
             if events.headers.get_content_type() != 'text/event-stream':
                 raise RuntimeError('Reservation stream is not SSE')
+            result = None
             for line in events:
                 if time.monotonic() >= deadline:
-                    break
+                    raise RuntimeError('Reservation stream did not complete')
                 if not line.startswith(b'data:') or line[5:].strip() == b'no news is good news':
                     continue
                 if line[5:].strip() not in (b'true', b'false'):
                     raise RuntimeError('Unexpected reservation result')
-                return line[5:].strip() == b'true'
-        raise RuntimeError('Missing RabbitMQ reservation result')
+                if result is not None:
+                    raise RuntimeError('Duplicate SSE reservation result')
+                result = line[5:].strip() == b'true'
+        if result is None:
+            raise RuntimeError('Missing RabbitMQ reservation result')
+        return result
 
     def cancel(self, rid):
         self.api(CHECKS + 'cancel/' + rid, {'reasonCancelContent': 'Test complete'}, 'PUT', 204)
