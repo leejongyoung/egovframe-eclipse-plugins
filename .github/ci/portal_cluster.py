@@ -7,7 +7,7 @@ import secrets
 import subprocess
 import time
 
-from portal_disaster import REQUEST, RESULT, docker, wait_queues
+from portal_disaster import REQUEST, RESULT, docker, run_amqp, wait_queues
 from portal_recovery import Broker, verify_approval
 from portal_stack import Client, ITEM, container, wait_rabbit
 
@@ -16,25 +16,36 @@ from portal_stack import Client, ITEM, container, wait_rabbit
 class Node:
     cid: str
     api: Broker
+    port: str
+    network: str
+
+
+def bridge(stack):
+    name = 'portal-' + secrets.token_hex(8)
+    docker('network', 'create', name, stdout=subprocess.DEVNULL)
+    stack.callback(docker, 'network', 'rm', name, stdout=subprocess.DEVNULL)
+    return name
 
 
 @contextmanager
 def cluster(env, free_port):
     with ExitStack() as stack:
-        network = subprocess.check_output(['docker', 'network', 'create', 'portal-' + secrets.token_hex(8)],
-                                          text=True).strip()
-        stack.callback(docker, 'network', 'rm', network, stdout=subprocess.DEVNULL)
+        network = bridge(stack)
         password = secrets.token_hex(24)
         settings = {'RABBITMQ_DEFAULT_USER': 'portal', 'RABBITMQ_DEFAULT_PASS': password,
                     'RABBITMQ_ERLANG_COOKIE': secrets.token_hex(32), 'ERL_FLAGS': '+S 2:2',
+                    'RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS': '-kernel net_ticktime 10 -rabbit cluster_partition_handling ignore',
                     'RABBITMQ_PID_FILE': '/var/lib/rabbitmq/portal.pid'}
         addresses, nodes = [], {}
         for host in ('portal-a', 'portal-b', 'portal-c'):
+            # Keep the published AMQP and management ports on a private, per-node bridge.
+            # Only the second interface participates in broker-to-broker traffic.
             cid, address = stack.enter_context(container('rabbitmq:3.13-management', 5672, settings,
-                    '--network', network, '--network-alias', host, '--hostname', host,
+                    '--network', f'name={bridge(stack)},gw-priority=1',
+                    '--network', f'name={network},alias={host}', '--hostname', host,
                     '-p', f'127.0.0.1:{free_port()}:15672', host_port=free_port()))
             addresses.append(address)
-            nodes['rabbit@' + host] = Node(cid, Broker(cid, password))
+            nodes['rabbit@' + host] = Node(cid, Broker(cid, password), address.split(':')[1], network)
         for name, node in nodes.items():
             wait_rabbit(node.cid)
             if name != 'rabbit@portal-a':
@@ -127,7 +138,84 @@ def verify_commit(node, queue, members):
         time.sleep(0.5)
 
 
-def verify_replicas(nodes, reply):
+def wait_members(node, expected):
+    deadline = time.monotonic() + 90
+    while True:
+        # Ask the local Erlang node first: cluster_status can block on peers not yet declared down.
+        count = subprocess.check_output(['docker', 'exec', node.cid, 'rabbitmqctl', '-q', 'eval',
+                                         'length(nodes()).'], timeout=20)
+        if int(count) == len(expected) - 1:
+            status = json.loads(subprocess.check_output(['docker', 'exec', node.cid, 'rabbitmqctl', '-q',
+                                                        '--formatter', 'json', 'cluster_status'], timeout=30))
+            if set(status['running_nodes']) == expected and (len(expected) < 3 or not status['partitions']):
+                return
+        if time.monotonic() >= deadline:
+            raise RuntimeError(f'Broker did not converge on members {expected}')
+        time.sleep(1)
+
+
+def verify_quorum_loss(root, nodes, env, reply):
+    queues = topology(nodes, reply, serving=False)
+    leader = queues[reply]['leader']
+    isolated = nodes[leader]
+    majority = set(nodes) - {leader}
+    peer = nodes[sorted(majority)[0]]
+
+    def publish(node, label, *, quorum=True):
+        run_amqp(root, dict(env, SPRING_RABBITMQ_PORT=node.port), 'QuorumProbe.java',
+                 str(quorum).lower(), label, *queues)
+
+    publish(isolated, 'before')
+    docker('network', 'disconnect', isolated.network, isolated.cid)
+    try:
+        wait_members(isolated, {leader})
+        wait_members(peer, majority)
+        publish(isolated, 'minority', quorum=False)
+        publish(peer, 'majority')
+        # Rejoin only the minority from the authoritative pair. Do not merge two live Mnesia partitions.
+        docker('exec', isolated.cid, 'rabbitmqctl', '-q', 'stop_app', stdout=subprocess.DEVNULL)
+    finally:
+        docker('network', 'connect', '--alias', leader.split('@')[1], isolated.network, isolated.cid)
+    docker('exec', isolated.cid, 'rabbitmqctl', '-q', 'start_app', stdout=subprocess.DEVNULL)
+    wait_members(peer, set(nodes))
+    healed = topology(nodes, reply, serving=False)
+    for name in queues:
+        verify_commit(peer, name, set(nodes))
+    print('Partition: 1+2 live, no minority confirms, 14 majority confirms, 3 voters healed', flush=True)
+
+    # Lose a majority at once, including the current reply leader. Leave the third node serving AMQP.
+    first = healed[reply]['leader']
+    second, survivor = sorted(set(nodes) - {first})
+    docker('kill', nodes[first].cid, nodes[second].cid, stdout=subprocess.DEVNULL)
+    wait_members(nodes[survivor], {survivor})
+    publish(nodes[survivor], 'alone', quorum=False)
+    docker('start', nodes[first].cid, stdout=subprocess.DEVNULL)
+    wait_rabbit(nodes[first].cid)
+    wait_members(nodes[survivor], {first, survivor})
+    publish(nodes[survivor], 'restored')
+    docker('start', nodes[second].cid, stdout=subprocess.DEVNULL)
+    wait_rabbit(nodes[second].cid)
+    wait_members(nodes[survivor], set(nodes))
+    topology(nodes, reply, serving=False)
+    deferred = {'minority': 0, 'alone': 0}
+    for name in queues:
+        verify_commit(peer, name, set(nodes))
+        messages = peer.api.request(f'queues/%2F/{name}/get', {
+            'count': 6, 'ackmode': 'ack_requeue_false', 'encoding': 'auto'})
+        received = [message['payload'] for message in messages]
+        for label in deferred:
+            marker = f'{label}:{name}'
+            if marker in received:
+                received.remove(marker)
+                deferred[label] += 1
+        if received != [f'{label}:{name}' for label in ('before', 'majority', 'restored')]:
+            raise RuntimeError(f'Unexpected message loss, duplicate or ordering in {name}: {received}')
+    wait_queues(peer.cid, dict.fromkeys(queues, 0))
+    print('Quorum loss: 2 stopped, no confirms on 1, resumed on 2, 42 confirmed messages retained, '
+          f'unconfirmed later observed: minority={deferred["minority"]}, alone={deferred["alone"]}', flush=True)
+
+
+def verify_replicas(root, nodes, env, reply):
     queues = topology(nodes, reply, serving=False)
     probe = next(iter(nodes.values()))
     wait_queues(probe.cid, {name: int(name == reply) for name in queues})
@@ -153,3 +241,6 @@ def verify_replicas(nodes, reply):
             raise RuntimeError(f'Unexpected replicated message for {name}')
     wait_queues(survivor.cid, {name: 0 for name in queues})
     print(f'Quorum: {len(queues)}/{len(queues)} queues, 3 voters caught up, second leader loss, all messages verified', flush=True)
+    docker('start', nodes[leader].cid, stdout=subprocess.DEVNULL)
+    wait_rabbit(nodes[leader].cid)
+    verify_quorum_loss(root, nodes, env, reply)

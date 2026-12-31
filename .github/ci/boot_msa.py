@@ -484,7 +484,7 @@ def linked_portal(root, boot, serve_port):
             with services(root, boot, None, clustered, pause_dispatch=False, clustered=True) as (gateway, _, _):
                 reply = portal_cluster.failover(nodes, gateway, accounts, db, clustered)
             # Test markers may enter business queues only after all their consumers have stopped.
-            portal_cluster.verify_replicas(nodes, reply)
+            portal_cluster.verify_replicas(root, nodes, clustered, reply)
 
 
 def main():

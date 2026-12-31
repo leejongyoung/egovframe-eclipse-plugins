@@ -35,14 +35,14 @@ def wait_queues(mq, expected):
         time.sleep(2)
 
 
-def replay(root, env):
+def run_amqp(root, env, source, *args):
     # Use the same AMQP client as the generated application, without adding a test dependency.
     jar = root / 'msa-reserve-item-service/build/libs/msa-reserve-item-service.jar'
     with tempfile.TemporaryDirectory() as tmp, ZipFile(jar) as app:
         libraries = [app.extract(name, tmp) for name in app.namelist()
                      if name.startswith(('BOOT-INF/lib/amqp-client-', 'BOOT-INF/lib/slf4j-api-'))]
         subprocess.run(['java', '--class-path', os.pathsep.join(libraries), '--source', '17',
-                        str(Path(__file__).with_name('ReplayReservations.java'))], env=env, check=True, timeout=60)
+                        str(Path(__file__).with_name(source)), *args], env=env, check=True, timeout=60)
 
 
 def inventory_state(db, env, ids):
@@ -91,7 +91,7 @@ def verify_dead_letters(root, clients, db, mq, env):
     ids = first, second
     if inventory_state(db, env, ids) != ['request', 'request', '8', '1', '0']:
         raise RuntimeError('Unexpected state before replay of the two dead letters')
-    replay(root, env)
+    run_amqp(root, env, 'ReplayReservations.java')
     if not user.result(first) or not employee.result(second):
         raise RuntimeError('Missing approval after dead-letter replay')
     wait_queues(mq, {REQUEST: 0, RESULT: 0, REQUEST + '.dlq': 0, RESULT + '.dlq': 0})
