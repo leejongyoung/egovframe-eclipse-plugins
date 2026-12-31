@@ -390,18 +390,27 @@ def verify_menus(port):
 
 
 @contextmanager
-def services(root, boot, serve_port, env, *, pause_dispatch):
+def services(root, boot, serve_port, env, *, pause_dispatch, clustered=False):
     with ExitStack() as stack:
         discovery, _ = stack.enter_context(running(root, 'discovery', boot, env=env, port=free_port()))
         gateway = serve_port or free_port()
         portal_stack.configure(root, discovery, gateway)
-        config, _ = stack.enter_context(running(root, 'config', boot, env=env))
+
+        def subscriber(name, settings=env):
+            if not clustered:
+                return settings
+            # Separate durable groups preserve Bus broadcasts, including the Config Server.
+            return dict(settings, SPRING_APPLICATION_JSON=json.dumps({
+                'spring.cloud.stream.bindings.springCloudBusInput.group': name,
+            }))
+
+        config, _ = stack.enter_context(running(root, 'config', boot, env=subscriber('config')))
         peers = {}
         processes = {}
 
         def start(name, port=0, settings=env):
             peers[name], processes[name] = stack.enter_context(
-                running(root, name, boot, env=settings, config_port=config, port=port))
+                running(root, name, boot, env=subscriber(name, settings), config_port=config, port=port))
 
         def stop(name):
             processes[name].kill()
@@ -469,6 +478,13 @@ def linked_portal(root, boot, serve_port):
         portal_online.restore(snapshot, env, db, mq)
         with services(root, boot, None, env, pause_dispatch=False) as (gateway, _, _):
             portal_online.verify(gateway, accounts, snapshot, db, mq, env)
+
+        import portal_cluster
+        with portal_cluster.cluster(env, free_port) as (nodes, clustered):
+            with services(root, boot, None, clustered, pause_dispatch=False, clustered=True) as (gateway, _, _):
+                reply = portal_cluster.failover(nodes, gateway, accounts, db, clustered)
+            # Test markers may enter business queues only after all their consumers have stopped.
+            portal_cluster.verify_replicas(nodes, reply)
 
 
 def main():

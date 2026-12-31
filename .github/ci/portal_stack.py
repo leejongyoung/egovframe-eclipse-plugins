@@ -58,6 +58,13 @@ def volume():
         subprocess.run(['docker', 'volume', 'rm', name], check=True, stdout=subprocess.DEVNULL)
 
 
+def wait_rabbit(cid):
+    # Starting a CLI before the server writes its PID can race Erlang's first cookie creation.
+    subprocess.run(['docker', 'exec', '--user', 'rabbitmq', cid, 'sh', '-ec',
+                    'until test -s \"$RABBITMQ_PID_FILE\"; do sleep 0.2; done; '
+                    'exec rabbitmqctl wait \"$RABBITMQ_PID_FILE\" --timeout 90'], timeout=100, check=True)
+
+
 def wait_mysql(cid, password):
     subprocess.run(['docker', 'exec', '-e', 'MYSQL_PWD', cid, 'mysqladmin', '--wait=30', '-h127.0.0.1',
                     '-uportal', 'ping'], env=dict(os.environ, MYSQL_PWD=password), timeout=150, check=True)
@@ -119,9 +126,7 @@ def infrastructure(mysql_port, credentials, volumes, *, seed):
         wait_mysql(db, password)
         if seed:
             seed_database(db, root_password, password, accounts)
-        # A restored MySQL instance may be ready before Erlang has even registered its node.
-        subprocess.run(['docker', 'exec', mq, 'rabbitmqctl', 'wait', '/var/lib/rabbitmq/portal.pid',
-                        '--timeout', '90'], timeout=100, check=True)
+        wait_rabbit(mq)
         yield dict(os.environ, DB_ADDRESS=address, DB_PASSWORD=password,
                              SPRING_RABBITMQ_HOST='127.0.0.1', SPRING_RABBITMQ_PORT=rabbit.split(':')[1],
                              SPRING_RABBITMQ_USERNAME='portal', SPRING_RABBITMQ_PASSWORD=broker,
