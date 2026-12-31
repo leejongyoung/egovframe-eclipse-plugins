@@ -8,7 +8,7 @@ import subprocess
 import time
 
 from portal_disaster import REQUEST, RESULT, docker, run_amqp, wait_queues
-from portal_recovery import Broker, query_db, verify_approval
+from portal_recovery import Broker, query_db, verify_approval, wait_outbox_empty
 from portal_stack import Client, ITEM, container, wait_rabbit
 
 
@@ -213,11 +213,7 @@ def verify_retry(root, nodes, gateway, accounts, db, env):
     # Restore only the link. Neither the clients nor the broker applications are restarted by the test.
     wait_members(primary, set(nodes))
     wait_members(nodes[isolated], set(nodes))
-    deadline = time.monotonic() + 60
-    while query_db(db, env, 'SELECT COUNT(*) FROM reservation.reserve_request_outbox') != '0':
-        if time.monotonic() >= deadline:
-            raise RuntimeError('The original outbox entry did not get a successful retry')
-        time.sleep(0.5)
+    wait_outbox_empty(db, env, timeout=60)
     for _ in range(2):
         copy = api.receive('retry-copies')
         if copy['redelivered'] or json.loads(copy['payload']) != {'reserveId': rid, 'reserveItemId': 1, 'reserveQty': 3}:

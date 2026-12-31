@@ -10,7 +10,7 @@ import time
 from typing import BinaryIO
 
 from portal_disaster import REQUEST, RESULT, docker, verify_pair, wait_queues
-from portal_recovery import Broker, cancel_and_verify, row_lock
+from portal_recovery import Broker, cancel_and_verify, row_lock, wait_outbox_empty
 from portal_stack import CHECKS, ITEM, Client, infrastructure, volume
 
 
@@ -134,6 +134,7 @@ def capture(stack, clients, db, mq, env, target):
     first = user.reserve(user.api(ITEM), 2)
     if not user.result(first) or user.api(ITEM)['inventoryQty'] != 8:
         raise RuntimeError('Missing base approval')
+    wait_outbox_empty(db, env)
     broker = Broker(mq, env['SPRING_RABBITMQ_PASSWORD'])
     broker.bind('online-journal', 'reserve-request.topic', '#')
     routes = topology(broker)
@@ -163,8 +164,7 @@ def capture(stack, clients, db, mq, env, target):
         delta = topology(broker, pending)
         routes['queues'].extend(q for q in delta['queues'] if q['name'] == pending)
         routes['bindings'].extend(b for b in delta['bindings'] if b['destination'] == pending)
-        if mysql(db, 'SELECT COUNT(*) FROM reservation.reserve_request_outbox') != '0':
-            raise RuntimeError('Expected all messages published before the recovery point')
+        wait_outbox_empty(db, env)
         end = position(db)
     # Keep the later cancellation in the relay log to prove that UNTIL excludes it.
     if not employee.result(pending):

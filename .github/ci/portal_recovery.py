@@ -173,6 +173,15 @@ def query_db(db, env, statement):
         env=dict(os.environ, MYSQL_PWD=env['DB_PASSWORD']), text=True, timeout=15).strip()
 
 
+def wait_outbox_empty(db, env, timeout=10):
+    # A delivery or SSE can precede the publisher's confirm and the commit deleting its outbox row.
+    deadline = time.monotonic() + timeout
+    while query_db(db, env, 'SELECT COUNT(*) FROM reservation.reserve_request_outbox') != '0':
+        if time.monotonic() >= deadline:
+            raise RuntimeError('Reservation publisher did not commit the outbox deletion')
+        time.sleep(0.2)
+
+
 def verify_approval(user, rid, quantity, db, env):
     if not user.result(rid):
         raise RuntimeError('Interrupted reservation failed after restart')
@@ -182,8 +191,7 @@ def verify_approval(user, rid, quantity, db, env):
         raise RuntimeError('Interrupted reservation was lost or applied twice')
     if query_db(db, env, f"SELECT applied FROM msaportal.reserve_inventory_result WHERE reserve_id='{rid}'") != '1':
         raise RuntimeError('Missing committed inventory decision')
-    if query_db(db, env, 'SELECT COUNT(*) FROM reservation.reserve_request_outbox') != '0':
-        raise RuntimeError('Confirmed request remained in the outbox')
+    wait_outbox_empty(db, env)
     cancel_and_verify(user, rid, 10)
 
 
